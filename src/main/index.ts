@@ -24,7 +24,7 @@ let overlayWindow: BrowserWindow | null = null
 let commandPaletteWindow: BrowserWindow | null = null
 let isQuitting = false
 
-// The app was renamed from VoxScribe to Bhascribe, which changes Electron's
+// The app was renamed from VoxScribe to BhaScribe, which changes Electron's
 // userData directory. Copy the old settings and history across once so the
 // user keeps their API key, preferences and dictation history.
 const OLD_APP_DATA_DIRS = ['VoxScribe', 'voxscribe-windows']
@@ -240,8 +240,9 @@ if (!gotTheLock) {
     // Copy data from the old app name before anything reads settings or the database
     migrateUserData()
 
-    // Bhascribe's Windows app id (matches build.appId in package.json).
-    electronApp.setAppUserModelId('com.bhascribe.windows')
+    // Keep the original app id so Windows treats this as an upgrade of an
+    // existing VoxScribe install instead of a separate app.
+    electronApp.setAppUserModelId('com.voxscribe.windows')
 
     // Sync login item settings with launchOnStartup setting
     try {
@@ -306,7 +307,7 @@ if (!gotTheLock) {
     // Prune old history on startup
     pruneOldHistory()
 
-    logger.info('✅ Bhascribe Windows started successfully')
+    logger.info('✅ BhaScribe Windows started successfully')
     logger.info(`📝 Hold Ctrl+Win to start dictating`)
   })
 

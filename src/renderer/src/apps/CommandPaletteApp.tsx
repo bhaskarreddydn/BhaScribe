@@ -27,7 +27,7 @@ export function CommandPaletteApp() {
   useEffect(() => {
     inputRef.current?.focus()
 
-    const unsub = window.bhascribeAPI.onCommandPaletteShow(() => {
+    const unsub = window.bhaScribeAPI.onCommandPaletteShow(() => {
       setQuery('')
       setResult('')
       setError('')
@@ -41,7 +41,7 @@ export function CommandPaletteApp() {
     setIsExecuting(true)
     setError('')
     try {
-      const res = await window.bhascribeAPI.executeAICommand(command, '')
+      const res = await window.bhaScribeAPI.executeAICommand(command, '')
       if (res.success) {
         setResult(res.result || '')
       } else {
@@ -99,7 +99,7 @@ export function CommandPaletteApp() {
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && query) execute(query)
-              if (e.key === 'Escape') window.bhascribeAPI.closeCommandPalette()
+              if (e.key === 'Escape') window.bhaScribeAPI.closeCommandPalette()
             }}
             style={{
               flex: 1,

@@ -37,7 +37,7 @@ export function FloatingMicOverlay() {
   useEffect(() => {
     loadSettings()
     
-    const unsub = window.bhascribeAPI.onSettingsChanged(() => {
+    const unsub = window.bhaScribeAPI.onSettingsChanged(() => {
       loadSettings()
     })
 
@@ -53,7 +53,7 @@ export function FloatingMicOverlay() {
   useEffect(() => {
     if (!settings.overlayInteractable) {
       setIsHovered(false)
-      window.bhascribeAPI.setIgnoreMouseEvents(true)
+      window.bhaScribeAPI.setIgnoreMouseEvents(true)
       if (leaveTimeoutRef.current) {
         clearTimeout(leaveTimeoutRef.current)
         leaveTimeoutRef.current = null
@@ -92,7 +92,7 @@ export function FloatingMicOverlay() {
         leaveTimeoutRef.current = null
       }
       setIsHovered(true)
-      window.bhascribeAPI.setIgnoreMouseEvents(false)
+      window.bhaScribeAPI.setIgnoreMouseEvents(false)
     }
   }
 
@@ -103,7 +103,7 @@ export function FloatingMicOverlay() {
       }
       leaveTimeoutRef.current = setTimeout(() => {
         setIsHovered(false)
-        window.bhascribeAPI.setIgnoreMouseEvents(true)
+        window.bhaScribeAPI.setIgnoreMouseEvents(true)
         leaveTimeoutRef.current = null
       }, 300)
     }
@@ -117,8 +117,8 @@ export function FloatingMicOverlay() {
       leaveTimeoutRef.current = null
     }
     setIsHovered(false)
-    window.bhascribeAPI.setIgnoreMouseEvents(true)
-    await window.bhascribeAPI.startRecordingFromOverlay()
+    window.bhaScribeAPI.setIgnoreMouseEvents(true)
+    await window.bhaScribeAPI.startRecordingFromOverlay()
   }
 
   const handleDoneRecording = async (e: React.MouseEvent) => {
@@ -128,8 +128,8 @@ export function FloatingMicOverlay() {
       leaveTimeoutRef.current = null
     }
     setIsHovered(false)
-    window.bhascribeAPI.setIgnoreMouseEvents(true)
-    await window.bhascribeAPI.stopRecordingFromOverlay()
+    window.bhaScribeAPI.setIgnoreMouseEvents(true)
+    await window.bhaScribeAPI.stopRecordingFromOverlay()
   }
 
   const handleCancelRecording = async (e: React.MouseEvent) => {
@@ -139,20 +139,20 @@ export function FloatingMicOverlay() {
       leaveTimeoutRef.current = null
     }
     setIsHovered(false)
-    window.bhascribeAPI.setIgnoreMouseEvents(true)
+    window.bhaScribeAPI.setIgnoreMouseEvents(true)
     cancelRecording()
-    await window.bhascribeAPI.cancelRecordingFromOverlay()
+    await window.bhaScribeAPI.cancelRecordingFromOverlay()
     setRecordingState('idle')
   }
 
   // Listen for IPC events from main process
   useEffect(() => {
-    const unsubShow = window.bhascribeAPI.onOverlayShow(() => setVisible(true))
-    const unsubHide = window.bhascribeAPI.onOverlayHide(() => {
+    const unsubShow = window.bhaScribeAPI.onOverlayShow(() => setVisible(true))
+    const unsubHide = window.bhaScribeAPI.onOverlayHide(() => {
       setTimeout(() => setVisible(false), 350)
     })
 
-    const unsubRecording = window.bhascribeAPI.onRecordingStateChange(async (state) => {
+    const unsubRecording = window.bhaScribeAPI.onRecordingStateChange(async (state) => {
       if (state === 'listening') {
         hasAudioInputRef.current = false
         setRecordingState('listening')
@@ -160,7 +160,7 @@ export function FloatingMicOverlay() {
       }
     })
 
-    const unsubStop = window.bhascribeAPI.onStopRecording(async () => {
+    const unsubStop = window.bhaScribeAPI.onStopRecording(async () => {
       setRecordingState('processing')
       const result = await stopRecording()
 
@@ -200,7 +200,7 @@ export function FloatingMicOverlay() {
           console.warn('[Overlay] Audio analysis failed, using live level:', err)
         }
 
-        const transcriptionResult = await window.bhascribeAPI.transcribeAudio(
+        const transcriptionResult = await window.bhaScribeAPI.transcribeAudio(
           audioToSend,
           formatToSend,
           isSilent,

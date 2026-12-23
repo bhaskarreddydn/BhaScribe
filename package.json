@@ -1,7 +1,7 @@
 {
   "name": "bhascribe",
   "version": "1.0.3",
-  "description": "Bhascribe — Voice Dictation for Windows",
+  "description": "BhaScribe — Voice Dictation for Windows",
   "main": "./out/main/index.js",
   "author": "Bhaskar Reddy",
   "homepage": "https://github.com/bhaskarreddydn",
@@ -55,7 +55,7 @@
   },
   "build": {
     "appId": "com.voxscribe.windows",
-    "productName": "Bhascribe",
+    "productName": "BhaScribe",
     "copyright": "Copyright © 2026 Bhaskar Reddy",
     "npmRebuild": false,
     "directories": {
@@ -85,7 +85,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Bhascribe",
+      "shortcutName": "BhaScribe",
       "runAfterFinish": true,
       "include": "resources/installer.nsh"
     }

@@ -53,7 +53,7 @@ export function createTray(dashboard: BrowserWindow): Tray {
 
   const icon = getTrayIcon(false)
   tray = new Tray(icon)
-  tray.setToolTip('Bhascribe — Voice Dictation\nHold Ctrl+Win to dictate')
+  tray.setToolTip('BhaScribe — Voice Dictation\nHold Ctrl+Win to dictate')
 
   updateTrayMenu()
 
@@ -121,7 +121,7 @@ export function updateTrayMenu(): void {
     },
     { type: 'separator' },
     {
-      label: `Bhascribe v${app.getVersion()}`,
+      label: `BhaScribe v${app.getVersion()}`,
       enabled: false
     },
     {
@@ -149,8 +149,8 @@ export function setTrayRecordingState(isRecording: boolean): void {
   tray.setImage(icon)
   tray.setToolTip(
     isRecording
-      ? '🔴 Bhascribe — Recording... (Release Ctrl+Win to stop)'
-      : '🎙️ Bhascribe — Hold Ctrl+Win to dictate'
+      ? '🔴 BhaScribe — Recording... (Release Ctrl+Win to stop)'
+      : '🎙️ BhaScribe — Hold Ctrl+Win to dictate'
   )
   updateTrayMenu()
 }

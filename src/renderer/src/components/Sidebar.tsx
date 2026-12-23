@@ -74,7 +74,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   const [version, setVersion] = React.useState('1.0.0')
 
   React.useEffect(() => {
-    window.bhascribeAPI.getVersion().then(setVersion).catch(() => {})
+    window.bhaScribeAPI.getVersion().then(setVersion).catch(() => {})
   }, [])
 
   const navigate = (page: Page) => {
@@ -116,7 +116,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
             </svg>
           </div>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: '#e8e8f0', lineHeight: 1.2 }}>Bhascribe</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: '#e8e8f0', lineHeight: 1.2 }}>BhaScribe</div>
             <div style={{ fontSize: 11, color: '#555568', lineHeight: 1.2 }}>Voice Dictation</div>
           </div>
         </div>
@@ -187,7 +187,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         }}
       >
         <div style={{ fontSize: 12, fontWeight: 700, color: '#b8b4ff', letterSpacing: '0.02em' }}>
-          Bhascribe v{version}
+          BhaScribe v{version}
         </div>
         <div style={{ fontSize: 11, fontWeight: 500, color: '#a0a0b8' }}>
           Developed by Bhaskar Reddy

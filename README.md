@@ -1,4 +1,4 @@
-# Bhascribe
+# BhaScribe
 
 > System-wide voice dictation for Windows — inspired by Wispr Flow
 
@@ -115,7 +115,7 @@ src/
 │       ├── AudioRecordingService.ts
 │       └── DatabaseService.ts     # SQLite (sql.js)
 ├── preload/
-│   ├── index.ts             # contextBridge API (window.bhascribeAPI)
+│   ├── index.ts             # contextBridge API (window.bhaScribeAPI)
 │   └── types.d.ts
 ├── renderer/                # React frontend
 │   ├── src/
@@ -180,7 +180,7 @@ npm test
 
 ## 🔌 Extensibility
 
-Bhascribe is designed for future provider swapping:
+BhaScribe is designed for future provider swapping:
 
 - **`ITranscriptionProvider`** — Swap Groq for OpenAI, Gemini, or local Whisper
 - **`IAIEditor`** — Swap LLM backend for any model

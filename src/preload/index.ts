@@ -3,7 +3,7 @@ import { IPC } from '../shared/types'
 import type { AppSettings, DictationEntry, Snippet, TranscriptionResult } from '../shared/types'
 
 // Expose a typed, secure API to renderer processes
-const bhascribeAPI = {
+const bhaScribeAPI = {
   // ─── Audio ─────────────────────────────────────────────────────────────────
 
   /**
@@ -152,6 +152,6 @@ const bhascribeAPI = {
     ipcRenderer.invoke('overlay:cancel-recording')
 }
 
-contextBridge.exposeInMainWorld('bhascribeAPI', bhascribeAPI)
+contextBridge.exposeInMainWorld('bhaScribeAPI', bhaScribeAPI)
 
-export type BhascribeAPI = typeof bhascribeAPI
+export type BhaScribeAPI = typeof bhaScribeAPI

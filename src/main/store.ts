@@ -7,7 +7,7 @@ let storeInstance: Store<AppSettings> | null = null
 export function getSettingsStore(): Store<AppSettings> {
   if (!storeInstance) {
     storeInstance = new Store<AppSettings>({
-      // Renamed from "voxscribe-settings" for the Bhascribe rebrand.
+      // Renamed from "voxscribe-settings" for the BhaScribe rebrand.
       // Existing data is migrated in main/index.ts (migrateUserData).
       name: 'bhascribe-settings',
       defaults: DEFAULT_SETTINGS

@@ -8,7 +8,7 @@ export function VocabularyPage() {
   const [success, setSuccess] = useState('')
 
   const load = async () => {
-    const data = await window.bhascribeAPI.getVocabulary()
+    const data = await window.bhaScribeAPI.getVocabulary()
     setTerms(data)
   }
 
@@ -17,7 +17,7 @@ export function VocabularyPage() {
   const handleAdd = async () => {
     const term = input.trim()
     if (!term) return
-    await window.bhascribeAPI.addVocabularyTerm(term)
+    await window.bhaScribeAPI.addVocabularyTerm(term)
     setInput('')
     setSuccess(`"${term}" added!`)
     setTimeout(() => setSuccess(''), 1500)
@@ -25,7 +25,7 @@ export function VocabularyPage() {
   }
 
   const handleDelete = async (term: string) => {
-    await window.bhascribeAPI.deleteVocabularyTerm(term)
+    await window.bhaScribeAPI.deleteVocabularyTerm(term)
     load()
   }
 
@@ -140,7 +140,7 @@ export function VocabularyPage() {
               <button
                 key={t}
                 onClick={async () => {
-                  await window.bhascribeAPI.addVocabularyTerm(t)
+                  await window.bhaScribeAPI.addVocabularyTerm(t)
                   load()
                 }}
                 style={{

@@ -21,7 +21,7 @@ export const useHistoryStore = create<HistoryStore>((set, get) => ({
   loadHistory: async (query) => {
     set({ isLoading: true })
     try {
-      const entries = await window.bhascribeAPI.getHistory(query)
+      const entries = await window.bhaScribeAPI.getHistory(query)
       set({ entries, isLoading: false })
     } catch (err) {
       console.error('Failed to load history:', err)
@@ -35,12 +35,12 @@ export const useHistoryStore = create<HistoryStore>((set, get) => ({
   },
 
   deleteEntry: async (id) => {
-    await window.bhascribeAPI.deleteHistory(id)
+    await window.bhaScribeAPI.deleteHistory(id)
     set({ entries: get().entries.filter((e) => e.id !== id) })
   },
 
   clearHistory: async () => {
-    await window.bhascribeAPI.clearHistory()
+    await window.bhaScribeAPI.clearHistory()
     set({ entries: [] })
   },
 

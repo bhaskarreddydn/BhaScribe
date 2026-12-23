@@ -333,7 +333,7 @@ export function SettingsPage() {
           <SectionHeader title="System" />
           <ToggleRow
             label="Launch at Windows Startup"
-            desc="Start Bhascribe automatically when Windows boots"
+            desc="Start BhaScribe automatically when Windows boots"
             checked={settings.launchOnStartup}
             onChange={(v) => save({ launchOnStartup: v })}
           />

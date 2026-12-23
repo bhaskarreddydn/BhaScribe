@@ -100,7 +100,7 @@ function HistoryCard({
         <div style={{ display: 'flex', gap: 6 }}>
           {entry.audioPath && (
             <button
-              onClick={() => window.bhascribeAPI.showAudioInFolder(entry.audioPath as string)}
+              onClick={() => window.bhaScribeAPI.showAudioInFolder(entry.audioPath as string)}
               title="Open the folder containing the kept audio"
               style={{
                 background: 'transparent',

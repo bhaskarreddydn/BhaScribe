@@ -17,7 +17,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
 
   loadSettings: async () => {
     try {
-      const settings = await window.bhascribeAPI.getSettings()
+      const settings = await window.bhaScribeAPI.getSettings()
       set({ settings, isLoaded: true })
     } catch (err) {
       console.error('Failed to load settings:', err)
@@ -29,18 +29,18 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const current = get().settings
     const merged = { ...current, ...updates }
     set({ settings: merged })
-    await window.bhascribeAPI.saveSettings(updates)
+    await window.bhaScribeAPI.saveSettings(updates)
   },
 
   resetSettings: async () => {
-    await window.bhascribeAPI.resetSettings()
+    await window.bhaScribeAPI.resetSettings()
     set({ settings: DEFAULT_SETTINGS })
   }
 }))
 
 // Auto-sync settings changes across all windows
-if (typeof window !== 'undefined' && window.bhascribeAPI) {
-  window.bhascribeAPI.onSettingsChanged((newSettings) => {
+if (typeof window !== 'undefined' && window.bhaScribeAPI) {
+  window.bhaScribeAPI.onSettingsChanged((newSettings) => {
     useSettingsStore.setState({ settings: newSettings })
   })
 }

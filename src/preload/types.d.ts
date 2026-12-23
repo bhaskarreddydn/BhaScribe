@@ -1,7 +1,7 @@
-import type { BhascribeAPI } from './index'
+import type { BhaScribeAPI } from './index'
 
 declare global {
   interface Window {
-    bhascribeAPI: BhascribeAPI
+    bhaScribeAPI: BhaScribeAPI
   }
 }

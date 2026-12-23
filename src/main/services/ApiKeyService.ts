@@ -133,7 +133,7 @@ export async function ensureValidApiKey(forceShow = false, initialErrorMsg = '')
       center: true,
       resizable: false,
       backgroundColor: '#0f0f14',
-      title: 'Bhascribe - API Key Required',
+      title: 'BhaScribe - API Key Required',
       icon: join(__dirname, '../../resources/icon.png'),
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
@@ -148,7 +148,7 @@ export async function ensureValidApiKey(forceShow = false, initialErrorMsg = '')
       <html>
       <head>
         <meta charset="utf-8">
-        <title>Bhascribe - API Key Required</title>
+        <title>BhaScribe - API Key Required</title>
         <style>
           body {
             margin: 0;
@@ -269,7 +269,7 @@ export async function ensureValidApiKey(forceShow = false, initialErrorMsg = '')
             <div id="error-box" class="error-msg"></div>
           </div>
           <div class="footer">
-            <span class="link" onclick="window.bhascribeAPI.openGroqConsole()">Get API Key from Groq console</span>
+            <span class="link" onclick="window.bhaScribeAPI.openGroqConsole()">Get API Key from Groq console</span>
             <button class="btn" id="ok-btn">OK</button>
           </div>
         </div>
@@ -308,7 +308,7 @@ export async function ensureValidApiKey(forceShow = false, initialErrorMsg = '')
             btn.innerText = "Validating...";
  
             try {
-              const res = await window.bhascribeAPI.submitApiKey(val);
+              const res = await window.bhaScribeAPI.submitApiKey(val);
               if (res.success) {
                 // Success is handled by main closing the window
               } else {

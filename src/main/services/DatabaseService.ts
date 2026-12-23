@@ -60,7 +60,7 @@ export class DatabaseService {
           type: 'warning',
           title: 'Database Corrupted',
           message: 'It looks like your local database is corrupted.',
-          detail: 'Bhascribe will reset it and start with a fresh database so you can continue recording. Your corrupted database has been saved as bhascribe.db.corrupted.',
+          detail: 'BhaScribe will reset it and start with a fresh database so you can continue recording. Your corrupted database has been saved as bhascribe.db.corrupted.',
           buttons: ['OK']
         })
 
