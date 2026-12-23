@@ -195,6 +195,20 @@ export function FloatingMicOverlay() {
               audioToSend = extraction.wav
               formatToSend = 'wav'
             }
+
+            // The mic captured essentially no signal: tell the user instead of
+            // silently doing nothing.
+            if (
+              isSilent &&
+              extraction.analysis.durationMs > 1000 &&
+              extraction.analysis.peak < 0.08 &&
+              extraction.analysis.rms < 0.008
+            ) {
+              setLastError('No audio was captured. Check your microphone and try again.')
+              setRecordingState('error')
+              setTimeout(() => setRecordingState('idle'), 8000)
+              return
+            }
           }
         } catch (err) {
           console.warn('[Overlay] Audio analysis failed, using live level:', err)
