@@ -71,8 +71,8 @@ describe('transcriptSanitizer', () => {
 
   it('drops longer output with hallucination-level confidence', () => {
     expect(isLikelyHallucination("I'm going to go to the next one", [{ avg_logprob: -1.38 }])).toBe(true)
-    expect(isLikelyHallucination('3, 4, 8, and 0. Come on', [{ avg_logprob: -0.99 }])).toBe(true)
-    expect(isLikelyHallucination('Some words here that are not quite sure', [{ avg_logprob: -0.8 }])).toBe(true)
+    expect(isLikelyHallucination('3, 4, 8, and 0. Come on', [{ avg_logprob: -1.1 }])).toBe(true)
+    expect(isLikelyHallucination('Some words here that are not quite sure', [{ avg_logprob: -1.1 }])).toBe(true)
     expect(isLikelyHallucination('Please update the component.ts file', [{ avg_logprob: -0.31 }])).toBe(false)
   })
 })

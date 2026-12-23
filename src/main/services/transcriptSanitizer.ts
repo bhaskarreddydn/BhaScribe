@@ -146,11 +146,12 @@ export function isLikelyHallucination(text: string, segments: TranscriptSegment[
   // Very short output with low confidence is almost always invented.
   // (Groq currently reports no_speech_prob as 0, so avg_logprob is the
   // strongest signal we actually get.)
-  if (words <= 4 && logprobs.length > 0 && mean(logprobs) < -0.65) return true
+  if (words <= 4 && logprobs.length > 0 && mean(logprobs) < -0.9) return true
 
-  // General confidence cutoff: real speech sits around -0.1 to -0.4,
-  // hallucinations around -0.7 and below.
-  if (words <= 20 && logprobs.length > 0 && mean(logprobs) < -0.75) return true
+  // General confidence cutoff, aligned with Whisper's own default
+  // logprob threshold (-1.0). Real speech is usually -0.1 to -0.6, but
+  // accented or noisy speech can dip lower and must not be dropped.
+  if (words <= 20 && logprobs.length > 0 && mean(logprobs) < -1.05) return true
 
   if (noSpeechProbs.length > 0) {
     const avgNoSpeech = mean(noSpeechProbs)

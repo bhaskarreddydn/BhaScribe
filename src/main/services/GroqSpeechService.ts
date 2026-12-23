@@ -79,7 +79,10 @@ export class GroqSpeechService implements ITranscriptionProvider {
           isLikelyHallucination(rawText, segments) ||
           isShortUnsupportedLanguage(rawText, detectedLang)
         ) {
-          logger.info('[Groq] No meaningful speech detected - skipping insertion')
+          logger.info(
+            `[Groq] No meaningful speech detected - skipping insertion ` +
+              `(lang=${detectedLang}, text="${rawText.slice(0, 120)}")`
+          )
           return {
             success: true,
             skipped: true,
