@@ -34,18 +34,29 @@ export function FloatingMicOverlay() {
   const isError = recordingState === 'error'
 
   // While listening, warn if the mic delivers no signal at all.
+  const lastLoudAtRef = React.useRef(0)
+
   useEffect(() => {
     if (recordingState !== 'listening') {
       setNoSignal(false)
       return
     }
     if (level > 2.5) {
-      setNoSignal(false)
-      return
+      lastLoudAtRef.current = Date.now()
     }
-    const timer = setTimeout(() => setNoSignal(true), 2000)
-    return () => clearTimeout(timer)
   }, [level, recordingState])
+
+  // Check on a timer instead of resetting on every tiny level change: in a
+  // quiet room the level fluctuates constantly and would postpone the warning
+  // forever.
+  useEffect(() => {
+    if (recordingState !== 'listening') return
+    lastLoudAtRef.current = Date.now()
+    const timer = setInterval(() => {
+      setNoSignal(Date.now() - lastLoudAtRef.current > 2000)
+    }, 250)
+    return () => clearInterval(timer)
+  }, [recordingState])
 
   // Amber instead of red when recording but hearing nothing.
   const visual =
