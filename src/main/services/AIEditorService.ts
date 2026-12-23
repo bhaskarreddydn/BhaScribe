@@ -4,13 +4,23 @@ import type { IAIEditor } from './interfaces'
 import type { WritingStyle } from '../../shared/types'
 import { getSettingsStore } from '../store'
 
+// Style guidance is applied *while cleaning*, not as a full rewrite.
 const STYLE_PROMPTS: Record<WritingStyle, string> = {
-  casual: 'casual and conversational, like texting a friend',
-  professional: 'professional and polished, suitable for business communication',
-  technical: 'precise and technical, using domain-appropriate terminology',
-  executive: 'executive-level, concise and authoritative',
-  friendly: 'warm and friendly, approachable and personable'
+  casual: 'Keep it casual and conversational: contractions and natural phrasing are welcome.',
+  professional:
+    'Keep it professional and polished: complete sentences, correct punctuation, no slang.',
+  technical:
+    'Keep it technical and precise: preserve code, file names, commands, paths and identifiers verbatim, and use correct technical terminology.',
+  executive:
+    'Keep it executive-level: concise, direct and authoritative. Cut redundancy but keep the meaning.',
+  friendly: 'Keep it warm and friendly: approachable, personable phrasing.'
 }
+
+const TECHNICAL_FIDELITY = `TECHNICAL TERM FIDELITY:
+- Never "correct", rephrase, expand or split tokens that look like code or machine-readable text. Preserve them verbatim, including punctuation and casing.
+- This includes: file names and extensions (component.ts, package.json), paths (src/main/index.ts), URLs and emails, CLI commands and flags (npm run build, --verbose), environment variables (GROQ_API_KEY), version numbers (v1.2.3), identifiers in camelCase / PascalCase / snake_case / kebab-case, acronyms (API, IPC, LLM, JSON), numbers, units and short code snippets.
+- If the speaker clearly said a technical term but the transcript contains a phonetic misspelling ("component dot TS", "use state"), fix it to the correct technical form ("component.ts", "useState") instead of leaving the misspelling.
+- Do not turn code into prose and do not add explanations around it.`
 
 const COMMAND_PROMPTS: Record<string, (text: string, lang?: string) => string> = {
   rewrite_professionally: (t) =>
@@ -45,8 +55,11 @@ export class AIEditorService implements IAIEditor {
       throw new Error('Groq API Key is not set in settings or environment')
     }
     this.client = new Groq({ apiKey })
-    this.fastModel = process.env.GROQ_EDITOR_MODEL_FAST || 'llama-3.1-8b-instant'
-    this.accurateModel = process.env.GROQ_EDITOR_MODEL_ACCURATE || process.env.GROQ_EDITOR_MODEL || 'llama-3.3-70b-versatile'
+    this.fastModel = process.env.GROQ_EDITOR_MODEL_FAST || 'openai/gpt-oss-20b'
+    this.accurateModel =
+      process.env.GROQ_EDITOR_MODEL_ACCURATE ||
+      process.env.GROQ_EDITOR_MODEL ||
+      'openai/gpt-oss-120b'
     this.useAccurateMode = useAccurateMode
     logger.info(`[AIEditor] Initialized. Fast=${this.fastModel}, Accurate=${this.accurateModel}`)
   }
@@ -64,32 +77,40 @@ export class AIEditorService implements IAIEditor {
 
     const vocabNote =
       vocabulary.length > 0
-        ? `\n\nIMPORTANT: Preserve these exact terms as spelled: ${vocabulary.join(', ')}`
+        ? `\n\nCUSTOM VOCABULARY (always spell these exactly like this): ${vocabulary.join(', ')}`
         : ''
 
-    const systemPrompt = `You are a professional speech-to-text editor. Your job is to clean up the transcribed speech according to these strict rules:
-1. Keep the text exactly as the user spoke, without any changes. Do NOT rewrite, rephrase, or restructure the text. Do NOT change the tone or format of the speech.
-2. Any corrections should ONLY be made for grammatical errors or pronunciation/spelling issues (such as homophones or transcription errors).
-3. Double quotation marks should ONLY be inserted where necessary (e.g., around direct quotes or speech).
-4. No text should be altered unless it is a grammatical or ethical mistake.
-5. Remove filler words (uh, um, ah, like, you know, basically, literally, right, so, well)
-6. Return ONLY the cleaned text, nothing else. Do not include any introductory or concluding comments. Do NOT wrap the entire output in quotation marks unless they were explicitly spoken.${vocabNote}`
+    const systemPrompt = `You are a speech-to-text cleanup editor. Turn the raw transcript into clean, readable text without changing what the speaker meant.
+
+Rules:
+1. Fix only transcription problems: homophones, misheard words, missing punctuation, capitalization, and the spelling of names and technical terms.
+2. Do NOT add new information, opinions, or commentary. Do NOT summarize or restructure.
+3. Keep the speaker's own words and sentence order wherever possible.
+4. Remove filler words (uh, um, ah, hmm, er) and discourse fillers (you know, I mean, basically, literally) only when they carry no meaning. Remove "like", "right", "so" or "well" only when they are pure filler - never when they are part of the sentence (e.g. "like" meaning "such as").
+5. Insert double quotation marks only around actual quotes or speech.
+6. Always produce English output. If the transcript is already English, keep it English. If it is in another language, translate it faithfully into natural English.
+7. Return ONLY the cleaned text. No preamble, no explanation, no quotes around the whole output.
+
+${TECHNICAL_FIDELITY}
+
+STYLE: ${STYLE_PROMPTS[style] || STYLE_PROMPTS.professional}${vocabNote}`
 
     const userPrompt = `Clean up this transcribed speech:\n\n${text}`
 
     try {
       const response = await this.client.chat.completions.create({
         model: this.currentModel,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt }
-        ],
-        temperature: 0.3,
-        max_tokens: 2048
-      })
+        // gpt-oss models work best when all instructions are in the user message.
+        messages: [{ role: 'user', content: `${systemPrompt}\n\n---\n\n${userPrompt}` }],
+        temperature: 0.2,
+        max_tokens: 2048,
+        // gpt-oss models are reasoning models: keep reasoning short and hidden.
+        reasoning_effort: 'low',
+        reasoning_format: 'hidden'
+      } as any)
 
       let cleaned = response.choices[0]?.message?.content?.trim() || text
-      
+
       // Strip outer quotes if they were added by the model and were not in the original text
       if (cleaned.startsWith('"') && cleaned.endsWith('"') && !text.startsWith('"') && !text.endsWith('"')) {
         cleaned = cleaned.slice(1, -1).trim()
@@ -97,7 +118,7 @@ export class AIEditorService implements IAIEditor {
       if (cleaned.startsWith('“') && cleaned.endsWith('”') && !text.startsWith('“') && !text.endsWith('”')) {
         cleaned = cleaned.slice(1, -1).trim()
       }
-      
+
       logger.info(`[AIEditor] Cleaned transcript: "${text.substring(0, 50)}..." → "${cleaned.substring(0, 50)}..."`)
       return cleaned
     } catch (err: any) {
@@ -124,15 +145,15 @@ export class AIEditorService implements IAIEditor {
         model: this.currentModel,
         messages: [
           {
-            role: 'system',
-            content:
-              'You are a helpful writing assistant. Return ONLY the transformed text, no explanations.'
-          },
-          { role: 'user', content: promptText }
+            role: 'user',
+            content: `You are a helpful writing assistant. Return ONLY the transformed text, no explanations.\n\n${promptText}`
+          }
         ],
         temperature: 0.5,
-        max_tokens: 4096
-      })
+        max_tokens: 4096,
+        reasoning_effort: 'low',
+        reasoning_format: 'hidden'
+      } as any)
 
       return response.choices[0]?.message?.content?.trim() || selectedText
     } catch (err: any) {
@@ -147,18 +168,15 @@ export class AIEditorService implements IAIEditor {
         model: this.currentModel,
         messages: [
           {
-            role: 'system',
-            content:
-              'You are a helpful writing assistant. Return ONLY the rewritten text, no explanations or commentary.'
-          },
-          {
             role: 'user',
-            content: `${instruction}:\n\n${text}`
+            content: `You are a helpful writing assistant. Return ONLY the rewritten text, no explanations or commentary.\n\n${instruction}:\n\n${text}`
           }
         ],
         temperature: 0.5,
-        max_tokens: 4096
-      })
+        max_tokens: 4096,
+        reasoning_effort: 'low',
+        reasoning_format: 'hidden'
+      } as any)
 
       return response.choices[0]?.message?.content?.trim() || text
     } catch (err: any) {

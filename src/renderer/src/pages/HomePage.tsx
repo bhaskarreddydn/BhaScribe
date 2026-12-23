@@ -8,7 +8,7 @@ export function HomePage() {
 
   useEffect(() => {
     loadHistory()
-    window.voxScribeAPI.getVersion().then(setVersion).catch(() => {})
+    window.bhascribeAPI.getVersion().then(setVersion).catch(() => {})
   }, [])
 
   const totalWords = entries.reduce((sum, e) => sum + e.wordCount, 0)
@@ -22,7 +22,7 @@ export function HomePage() {
       {/* Header */}
       <div style={{ marginBottom: 40 }}>
         <h1 style={{ fontSize: 28, fontWeight: 800, color: '#e8e8f0', marginBottom: 8 }}>
-          Welcome to VoxScribe
+          Welcome to Bhascribe
         </h1>
         <p style={{ fontSize: 15, color: '#8888a8', lineHeight: 1.6 }}>
           System-wide voice dictation for Windows. Speak anywhere, anytime.
@@ -55,7 +55,7 @@ export function HomePage() {
           </p>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-          <HotkeyBadge keys={['Ctrl', 'Shift']} size="lg" />
+          <HotkeyBadge keys={['Ctrl', 'Win']} size="lg" />
           <span style={{ fontSize: 12, color: '#555568' }}>Hold to record</span>
         </div>
       </div>
@@ -106,7 +106,7 @@ export function HomePage() {
             },
             {
               step: '2',
-              text: 'Hold Ctrl+Shift — the floating overlay appears and recording starts',
+              text: 'Hold Ctrl+Win — the floating overlay appears and recording starts',
               icon: '🎙️'
             },
             {

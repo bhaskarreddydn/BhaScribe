@@ -13,8 +13,9 @@ export interface ITranscriptionProvider {
 
   /**
    * Translate audio to English text.
+   * Only supported by whisper-large-v3 (accurate mode).
    */
-  translateAudio(audioPath: string): Promise<string>
+  translateAudio(audioPath: string, promptHint?: string): Promise<string>
 
   /**
    * Detect the spoken language in an audio file.

@@ -88,8 +88,19 @@ export function SettingsPage() {
     setTimeout(() => setSaved(false), 1500)
   }
 
-  const selectStyle: React.CSSProperties = {
-    background: 'rgba(255,255,255,0.05)',
+  // The language selector applies to both modes: Whisper transcribes all
+  // supported languages, and AI cleanup turns the transcript into English.
+  // Hidden for now: the app is English-only until multi-language is enabled.
+  const SHOW_LANGUAGE_SELECTOR = false
+
+  // Keep the stored language English while the selector is hidden.
+  useEffect(() => {
+    if (settings.language !== 'en') {
+      updateSettings({ language: 'en' })
+    }
+  }, [settings.language])
+
+  const selectStyle: React.CSSProperties = {    background: 'rgba(255,255,255,0.05)',
     border: '1px solid rgba(255,255,255,0.1)',
     borderRadius: 8,
     padding: '8px 12px',
@@ -97,7 +108,9 @@ export function SettingsPage() {
     color: '#e8e8f0',
     fontFamily: 'inherit',
     outline: 'none',
-    cursor: 'pointer'
+    cursor: 'pointer',
+    // Make the native dropdown popup dark instead of white-with-gray-text.
+    colorScheme: 'dark'
   }
 
   return (
@@ -120,7 +133,7 @@ export function SettingsPage() {
             >
               <option value="default">Default Microphone</option>
               {mics.map((mic) => (
-                <option key={mic.deviceId} value={mic.deviceId}>
+                <option key={mic.deviceId} value={mic.deviceId} style={{ background: '#1c1c28', color: '#e8e8f0' }}>
                   {mic.label || `Microphone ${mic.deviceId.slice(0, 8)}`}
                 </option>
               ))}
@@ -149,18 +162,27 @@ export function SettingsPage() {
         {/* Transcription */}
         <section style={{ marginBottom: 36 }}>
           <SectionHeader title="Transcription" subtitle="Speech-to-text model and language" />
-          <div style={{ marginBottom: 16 }}>
-            <label style={{ fontSize: 13, color: '#8888a8', marginBottom: 8, display: 'block' }}>Language</label>
-            <select
-              value={settings.language}
-              onChange={(e) => save({ language: e.target.value as SupportedLanguage })}
-              style={selectStyle}
-            >
-              {LANGUAGES.map((l) => (
-                <option key={l.value} value={l.value}>{l.label}</option>
-              ))}
-            </select>
-          </div>
+          {SHOW_LANGUAGE_SELECTOR && (
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ fontSize: 13, color: '#8888a8', marginBottom: 8, display: 'block' }}>Language</label>
+              <select
+                value={settings.language === 'auto' ? 'en' : settings.language}
+                onChange={(e) => save({ language: e.target.value as SupportedLanguage })}
+                style={selectStyle}
+              >
+                <option value="auto" disabled style={{ background: '#1c1c28', color: '#555568' }}>
+                  Auto-detect (coming soon)
+                </option>
+                {LANGUAGES.filter((l) => l.value !== 'auto').map((l) => (
+                  <option key={l.value} value={l.value} style={{ background: '#1c1c28', color: '#e8e8f0' }}>{l.label}</option>
+                ))}
+              </select>
+              <p style={{ fontSize: 11, color: '#555568', marginTop: 6 }}>
+                Auto-detect is coming soon. English is fully supported; pick a language to force it.
+                The text is always delivered in English.
+              </p>
+            </div>
+          )}
           <div>
             <label style={{ fontSize: 13, color: '#8888a8', marginBottom: 10, display: 'block' }}>Model</label>
             <div style={{ display: 'flex', gap: 10 }}>
@@ -225,7 +247,7 @@ export function SettingsPage() {
                   ))}
                 </div>
                 <p style={{ fontSize: 11, color: '#555568', marginTop: 8 }}>
-                  Fast: llama-3.1-8b-instant · Accurate: llama-3.3-70b-versatile
+                  Fast: gpt-oss-20b · Accurate: gpt-oss-120b
                 </p>
               </div>
 
@@ -311,7 +333,7 @@ export function SettingsPage() {
           <SectionHeader title="System" />
           <ToggleRow
             label="Launch at Windows Startup"
-            desc="Start VoxScribe automatically when Windows boots"
+            desc="Start Bhascribe automatically when Windows boots"
             checked={settings.launchOnStartup}
             onChange={(v) => save({ launchOnStartup: v })}
           />

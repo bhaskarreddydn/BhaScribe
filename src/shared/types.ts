@@ -6,6 +6,8 @@ export type WritingStyle = 'casual' | 'professional' | 'technical' | 'executive'
 
 export type TranscriptionMode = 'fast' | 'accurate'
 
+export type DictationStatus = 'success' | 'error'
+
 export type SupportedLanguage =
   | 'auto'
   | 'en'
@@ -69,7 +71,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   silenceDetectionEnabled: true,
   silenceThresholdDb: -40,
   transcriptionMode: 'fast',
-  language: 'auto',
+  language: 'en',
   aiCleanupEnabled: true,
   aiCleanupMode: 'fast',
   writingStyle: 'professional',
@@ -80,7 +82,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   overlayPosition: { x: -1, y: -1 }, // -1 = auto-center
   historyRetentionDays: 30,
   historyEnabled: true,
-  primaryHotkey: 'Ctrl+Shift',
+  primaryHotkey: 'Ctrl+Win',
   commandPaletteHotkey: 'Ctrl+Shift+Enter',
   launchOnStartup: false,
   overlayInteractable: true
@@ -98,6 +100,12 @@ export interface DictationEntry {
   writingStyle: WritingStyle | null
   wordCount: number
   appName: string | null
+  /** Whether the dictation succeeded or failed. */
+  status: DictationStatus
+  /** Human-readable reason when status is 'error'. */
+  errorMessage: string | null
+  /** Retained audio file for failed dictations (deleted on success). */
+  audioPath: string | null
 }
 
 // ─── Snippets ─────────────────────────────────────────────────────────────────
@@ -118,6 +126,8 @@ export interface TranscriptionResult {
   languageDetected: string
   durationMs: number
   error?: string
+  /** True when there was nothing meaningful to insert (silence, empty audio, hallucination). */
+  skipped?: boolean
 }
 
 // ─── IPC Channel Names ────────────────────────────────────────────────────────
@@ -130,6 +140,7 @@ export const IPC = {
   AUDIO_TRANSCRIBE: 'audio:transcribe',
   AUDIO_TRANSCRIPTION_COMPLETE: 'audio:transcription-complete',
   AUDIO_ERROR: 'audio:error',
+  AUDIO_SHOW_IN_FOLDER: 'audio:show-in-folder',
 
   // State events (main → renderer)
   STATE_RECORDING_CHANGED: 'state:recording-changed',

@@ -23,7 +23,7 @@ export class DatabaseService {
   async initialize(): Promise<void> {
     if (this.initialized) return
 
-    this.dbPath = path.join(app.getPath('userData'), 'voxscribe.db')
+    this.dbPath = path.join(app.getPath('userData'), 'bhascribe.db')
     logger.info(`[DB] Initializing database at: ${this.dbPath}`)
 
     // Find the sql.js WASM file
@@ -60,7 +60,7 @@ export class DatabaseService {
           type: 'warning',
           title: 'Database Corrupted',
           message: 'It looks like your local database is corrupted.',
-          detail: 'VoxScribe will reset it and start with a fresh database so you can continue recording. Your corrupted database has been saved as voxscribe.db.corrupted.',
+          detail: 'Bhascribe will reset it and start with a fresh database so you can continue recording. Your corrupted database has been saved as bhascribe.db.corrupted.',
           buttons: ['OK']
         })
 
@@ -130,8 +130,27 @@ export class DatabaseService {
       CREATE INDEX IF NOT EXISTS idx_history_timestamp
         ON dictation_history(timestamp DESC);
     `)
+
+    // Columns added after the first release. ALTER TABLE keeps existing history.
+    this.ensureColumn('dictation_history', 'status', "TEXT DEFAULT 'success'")
+    this.ensureColumn('dictation_history', 'error_message', 'TEXT')
+    this.ensureColumn('dictation_history', 'audio_path', 'TEXT')
+
     this.save()
     logger.info('[DB] Migrations complete')
+  }
+
+  private ensureColumn(table: string, column: string, definition: string): void {
+    const stmt = this.db.prepare(`PRAGMA table_info(${table})`)
+    const columns: string[] = []
+    while (stmt.step()) {
+      columns.push((stmt.getAsObject() as any).name as string)
+    }
+    stmt.free()
+    if (!columns.includes(column)) {
+      this.db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+      logger.info(`[DB] Added column ${table}.${column}`)
+    }
   }
 
   // ─── Dictation History ───────────────────────────────────────────────────────
@@ -144,12 +163,15 @@ export class DatabaseService {
     writingStyle?: WritingStyle
     wordCount?: number
     appName?: string
-  }): void {
-    const wordCount = entry.wordCount ?? entry.originalTranscript.split(' ').length
+    status?: 'success' | 'error'
+    errorMessage?: string
+    audioPath?: string
+  }): number {
+    const wordCount = entry.wordCount ?? entry.originalTranscript.split(' ').filter(Boolean).length
     this.db.run(
       `INSERT INTO dictation_history
-        (duration_ms, original_transcript, cleaned_transcript, language_detected, writing_style, word_count, app_name)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        (duration_ms, original_transcript, cleaned_transcript, language_detected, writing_style, word_count, app_name, status, error_message, audio_path)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         entry.durationMs,
         entry.originalTranscript,
@@ -157,10 +179,39 @@ export class DatabaseService {
         entry.languageDetected ?? null,
         entry.writingStyle ?? null,
         wordCount,
-        entry.appName ?? null
+        entry.appName ?? null,
+        entry.status ?? 'success',
+        entry.errorMessage ?? null,
+        entry.audioPath ?? null
       ]
     )
+    const idResult = this.db.exec('SELECT last_insert_rowid() AS id')
     this.save()
+    return (idResult[0]?.values?.[0]?.[0] as number) ?? 0
+  }
+
+  /** Retained audio path for a history entry, if any. */
+  getAudioPath(id: number): string | null {
+    const stmt = this.db.prepare('SELECT audio_path FROM dictation_history WHERE id = ?')
+    stmt.bind([id])
+    let audioPath: string | null = null
+    if (stmt.step()) {
+      audioPath = ((stmt.getAsObject() as any).audio_path as string) || null
+    }
+    stmt.free()
+    return audioPath
+  }
+
+  /** All retained audio paths, used when clearing history. */
+  getAllAudioPaths(): string[] {
+    const stmt = this.db.prepare('SELECT audio_path FROM dictation_history WHERE audio_path IS NOT NULL')
+    const paths: string[] = []
+    while (stmt.step()) {
+      const value = (stmt.getAsObject() as any).audio_path as string
+      if (value) paths.push(value)
+    }
+    stmt.free()
+    return paths
   }
 
   getHistory(query?: string, limit = 100): DictationEntry[] {
@@ -217,7 +268,10 @@ export class DatabaseService {
       languageDetected: row.language_detected as string | null,
       writingStyle: row.writing_style as WritingStyle | null,
       wordCount: row.word_count as number,
-      appName: row.app_name as string | null
+      appName: row.app_name as string | null,
+      status: ((row.status as string) || 'success') as 'success' | 'error',
+      errorMessage: (row.error_message as string | null) ?? null,
+      audioPath: (row.audio_path as string | null) ?? null
     }
   }
 

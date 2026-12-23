@@ -5,6 +5,7 @@ import { logger } from '../logger'
 import type { ITranscriptionProvider } from './interfaces'
 import type { TranscriptionResult } from '../../shared/types'
 import { getSettingsStore } from '../store'
+import { isLikelyHallucination, isMeaningfulText, isShortUnsupportedLanguage } from './transcriptSanitizer'
 
 const MAX_RETRIES = 3
 const RETRY_DELAY_MS = 1000
@@ -35,7 +36,11 @@ export class GroqSpeechService implements ITranscriptionProvider {
     return this.useAccurateMode ? this.accurateModel : this.fastModel
   }
 
-  async transcribeAudio(audioPath: string, language?: string): Promise<TranscriptionResult> {
+  async transcribeAudio(
+    audioPath: string,
+    language?: string,
+    promptHint?: string
+  ): Promise<TranscriptionResult> {
     const startTime = Date.now()
     let lastError: Error | null = null
 
@@ -51,11 +56,39 @@ export class GroqSpeechService implements ITranscriptionProvider {
           file: fs.createReadStream(audioPath),
           model: this.currentModel,
           response_format: 'verbose_json',
-          ...(language && language !== 'auto' ? { language } : {})
+          temperature: 0,
+          ...(language && language !== 'auto' ? { language } : {}),
+          ...(promptHint ? { prompt: promptHint } : {})
         })
 
         const durationMs = Date.now() - startTime
         const detectedLang = (transcription as any).language || language || 'en'
+        const rawText = transcription.text || ''
+        const segments = (transcription as any).segments || []
+
+        // Diagnostics: helps tune the hallucination filter from real usage.
+        logger.info(
+          `[Groq] Result lang=${detectedLang} chars=${rawText.length} segments=${segments.length} ` +
+            `noSpeechProbs=${JSON.stringify(segments.map((s: any) => s.no_speech_prob))} ` +
+            `avgLogprobs=${JSON.stringify(segments.map((s: any) => s.avg_logprob))}`
+        )
+
+        // Nothing meaningful was said: silence, noise, or a Whisper hallucination.
+        if (
+          !isMeaningfulText(rawText) ||
+          isLikelyHallucination(rawText, segments) ||
+          isShortUnsupportedLanguage(rawText, detectedLang)
+        ) {
+          logger.info('[Groq] No meaningful speech detected - skipping insertion')
+          return {
+            success: true,
+            skipped: true,
+            originalTranscript: '',
+            cleanedTranscript: '',
+            languageDetected: detectedLang,
+            durationMs
+          }
+        }
 
         logger.info(`[Groq] Transcription complete in ${durationMs}ms. Lang: ${detectedLang}`)
 
@@ -70,8 +103,8 @@ export class GroqSpeechService implements ITranscriptionProvider {
         lastError = err
         logger.warn(`[Groq] Attempt ${attempt} failed: ${err.message}`)
 
-        // Don't retry on auth errors
-        if (err.status === 401 || err.status === 403) {
+        // Don't retry on auth or rate-limit errors: they will not succeed quickly
+        if (err.status === 429 || err.status === 401 || err.status === 403) {
           break
         }
 
@@ -82,7 +115,7 @@ export class GroqSpeechService implements ITranscriptionProvider {
     }
 
     const durationMs = Date.now() - startTime
-    logger.error(`[Groq] Transcription failed after ${MAX_RETRIES} attempts: ${lastError?.message}`)
+    logger.error(`[Groq] Transcription failed: ${lastError?.message}`)
 
     return {
       success: false,
@@ -94,18 +127,43 @@ export class GroqSpeechService implements ITranscriptionProvider {
     }
   }
 
-  async translateAudio(audioPath: string): Promise<string> {
-    try {
-      const translation = await this.client.audio.translations.create({
-        file: fs.createReadStream(audioPath),
-        model: this.accurateModel,
-        response_format: 'json'
-      })
-      return translation.text
-    } catch (err: any) {
-      logger.error(`[Groq] Translation failed: ${err.message}`)
-      throw err
+  async translateAudio(audioPath: string, promptHint?: string): Promise<string> {
+    let lastError: Error | null = null
+
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        logger.info(
+          `[Groq] Translating ${path.basename(audioPath)} to English (attempt ${attempt}/${MAX_RETRIES}) using ${this.accurateModel}`
+        )
+
+        if (!fs.existsSync(audioPath)) {
+          throw new Error(`Audio file not found: ${audioPath}`)
+        }
+
+        const translation = await this.client.audio.translations.create({
+          file: fs.createReadStream(audioPath),
+          model: this.accurateModel,
+          response_format: 'json',
+          temperature: 0,
+          ...(promptHint ? { prompt: promptHint } : {})
+        })
+
+        return translation.text
+      } catch (err: any) {
+        lastError = err
+        logger.warn(`[Groq] Translation attempt ${attempt} failed: ${err.message}`)
+
+        if (err.status === 429 || err.status === 401 || err.status === 403) {
+          break
+        }
+
+        if (attempt < MAX_RETRIES) {
+          await sleep(RETRY_DELAY_MS * attempt)
+        }
+      }
     }
+
+    throw lastError || new Error('Translation failed')
   }
 
   async detectLanguage(audioPath: string): Promise<string> {

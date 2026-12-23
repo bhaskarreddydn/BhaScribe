@@ -17,7 +17,7 @@ export function DashboardApp() {
     loadSettings()
 
     // Listen for tray navigation
-    const unsub = window.voxScribeAPI.onNavigate((route) => {
+    const unsub = window.bhascribeAPI.onNavigate((route) => {
       const map: Record<string, any> = {
         '/settings': 'settings',
         '/history': 'history',
@@ -71,7 +71,7 @@ export function DashboardApp() {
         <div style={{ display: 'flex', gap: 4, WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
           {/* Minimize */}
           <button
-            onClick={() => window.voxScribeAPI.minimizeToDashboard()}
+            onClick={() => window.bhascribeAPI.minimizeToDashboard()}
             style={{
               width: 28,
               height: 28,
@@ -101,7 +101,7 @@ export function DashboardApp() {
           
           {/* Maximize */}
           <button
-            onClick={() => window.voxScribeAPI.maximizeWindow()}
+            onClick={() => window.bhascribeAPI.maximizeWindow()}
             style={{
               width: 28,
               height: 28,
@@ -131,7 +131,7 @@ export function DashboardApp() {
 
           {/* Close */}
           <button
-            onClick={() => window.voxScribeAPI.closeWindow()}
+            onClick={() => window.bhascribeAPI.closeWindow()}
             style={{
               width: 28,
               height: 28,

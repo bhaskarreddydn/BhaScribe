@@ -17,7 +17,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
 
   loadSettings: async () => {
     try {
-      const settings = await window.voxScribeAPI.getSettings()
+      const settings = await window.bhascribeAPI.getSettings()
       set({ settings, isLoaded: true })
     } catch (err) {
       console.error('Failed to load settings:', err)
@@ -29,18 +29,18 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const current = get().settings
     const merged = { ...current, ...updates }
     set({ settings: merged })
-    await window.voxScribeAPI.saveSettings(updates)
+    await window.bhascribeAPI.saveSettings(updates)
   },
 
   resetSettings: async () => {
-    await window.voxScribeAPI.resetSettings()
+    await window.bhascribeAPI.resetSettings()
     set({ settings: DEFAULT_SETTINGS })
   }
 }))
 
 // Auto-sync settings changes across all windows
-if (typeof window !== 'undefined' && window.voxScribeAPI) {
-  window.voxScribeAPI.onSettingsChanged((newSettings) => {
+if (typeof window !== 'undefined' && window.bhascribeAPI) {
+  window.bhascribeAPI.onSettingsChanged((newSettings) => {
     useSettingsStore.setState({ settings: newSettings })
   })
 }

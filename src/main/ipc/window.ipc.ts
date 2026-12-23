@@ -7,6 +7,27 @@ let dashboardWin: BrowserWindow | null = null
 let overlayWin: BrowserWindow | null = null
 let commandPaletteWin: BrowserWindow | null = null
 
+// Another topmost window (games, media players, installers...) can take the
+// top z-order slot after the overlay has been idle for a while. Re-asserting
+// the topmost level periodically keeps the overlay visible.
+const OVERLAY_TOP_REASSERT_MS = 4000
+let overlayTopTimer: NodeJS.Timeout | null = null
+
+function reassertOverlayOnTop(): void {
+  if (!overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) return
+  try {
+    overlayWin.setAlwaysOnTop(true, 'screen-saver')
+    overlayWin.moveTop()
+  } catch (err: any) {
+    logger.warn(`[IPC:window] Failed to re-assert overlay on top: ${err.message}`)
+  }
+}
+
+function startOverlayTopGuard(): void {
+  if (overlayTopTimer) return
+  overlayTopTimer = setInterval(reassertOverlayOnTop, OVERLAY_TOP_REASSERT_MS)
+}
+
 export function setWindowRefs(
   dashboard: BrowserWindow | null,
   overlay: BrowserWindow | null,
@@ -15,6 +36,11 @@ export function setWindowRefs(
   dashboardWin = dashboard
   overlayWin = overlay
   commandPaletteWin = commandPalette
+
+  if (overlayWin) {
+    overlayWin.on('show', reassertOverlayOnTop)
+    startOverlayTopGuard()
+  }
 }
 
 export function getDashboardWindow(): BrowserWindow | null {
@@ -97,6 +123,9 @@ export function showOverlay(): void {
     overlayWin.setPosition(x, y)
 
     overlayWin.showInactive()
+    // showInactive() can drop the window out of the topmost band - restore it.
+    overlayWin.setAlwaysOnTop(true, 'screen-saver')
+    overlayWin.moveTop()
     overlayWin.webContents.send(IPC.STATE_OVERLAY_SHOW)
   }
 }

@@ -8,24 +8,24 @@ let isRecording = false
 
 // Key states to track held keys
 let isCtrlPressed = false
-let isShiftPressed = false
+let isMetaPressed = false
 let stopTimeout: NodeJS.Timeout | null = null
 
 function handleKeyDown(event: any): void {
   const code = event.keycode
   if (code === UiohookKey.Ctrl || code === UiohookKey.CtrlRight) {
     isCtrlPressed = true
-  } else if (code === UiohookKey.Shift || code === UiohookKey.ShiftRight) {
-    isShiftPressed = true
+  } else if (code === UiohookKey.Meta || code === UiohookKey.MetaRight) {
+    isMetaPressed = true
   }
 
-  if (isCtrlPressed && isShiftPressed) {
+  if (isCtrlPressed && isMetaPressed) {
     if (stopTimeout) {
       clearTimeout(stopTimeout)
       stopTimeout = null
-      logger.info('[Hotkeys] Ctrl+Shift re-held - cancelling stop timeout')
+      logger.info('[Hotkeys] Ctrl+Win re-held - cancelling stop timeout')
     } else if (!isRecording) {
-      logger.info('[Hotkeys] Ctrl+Shift held - starting dictation')
+      logger.info('[Hotkeys] Ctrl+Win held - starting dictation')
       startRecording()
     }
   }
@@ -38,17 +38,17 @@ function handleKeyUp(event: any): void {
   if (code === UiohookKey.Ctrl || code === UiohookKey.CtrlRight) {
     isCtrlPressed = false
     stateChanged = true
-  } else if (code === UiohookKey.Shift || code === UiohookKey.ShiftRight) {
-    isShiftPressed = false
+  } else if (code === UiohookKey.Meta || code === UiohookKey.MetaRight) {
+    isMetaPressed = false
     stateChanged = true
   }
 
   // If either of them is released, and we were recording, stop recording after a 250ms debounce
-  if (stateChanged && (!isCtrlPressed || !isShiftPressed) && isRecording) {
+  if (stateChanged && (!isCtrlPressed || !isMetaPressed) && isRecording) {
     if (!stopTimeout) {
       stopTimeout = setTimeout(() => {
-        if ((!isCtrlPressed || !isShiftPressed) && isRecording) {
-          logger.info('[Hotkeys] Ctrl+Shift released (debounced) - stopping dictation')
+        if ((!isCtrlPressed || !isMetaPressed) && isRecording) {
+          logger.info('[Hotkeys] Ctrl+Win released (debounced) - stopping dictation')
           stopRecording()
         }
         stopTimeout = null
@@ -60,13 +60,13 @@ function handleKeyUp(event: any): void {
 export function registerHotkeys(): void {
   // Reset states
   isCtrlPressed = false
-  isShiftPressed = false
+  isMetaPressed = false
   if (stopTimeout) {
     clearTimeout(stopTimeout)
     stopTimeout = null
   }
 
-  // Listen for Ctrl+Shift press/release globally via uIOhook
+  // Listen for Ctrl+Win press/release globally via uIOhook
   uIOhook.on('keydown', handleKeyDown)
   uIOhook.on('keyup', handleKeyUp)
 
@@ -128,4 +128,3 @@ export function getIsRecording(): boolean {
 export function setIsRecording(value: boolean): void {
   isRecording = value
 }
-

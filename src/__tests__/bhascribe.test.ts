@@ -1,41 +1,83 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
+import {
+  isContentless,
+  isLikelyHallucination,
+  isMeaningfulText,
+  isShortUnsupportedLanguage,
+  isSupportedLanguage,
+  normalizeForComparison
+} from '../main/services/transcriptSanitizer'
 
-// Mock electron app for tests
-vi.mock('electron', () => ({
-  app: {
-    getPath: () => '/tmp/test',
-    getVersion: () => '1.0.0'
-  },
-  clipboard: {
-    readText: vi.fn(() => 'original clipboard'),
-    writeText: vi.fn(),
-    readImage: vi.fn(() => ({ isEmpty: () => true }))
-  }
-}))
-
-vi.mock('../src/main/logger', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn()
-  }
-}))
-
-describe('AIEditorService - cleanupTranscript', () => {
-  it('instructs to preserve text and only correct grammatical/pronunciation/ethical mistakes', () => {
-    const systemPrompt = `You are a professional speech-to-text editor. Your job is to clean up the transcribed speech according to these strict rules:
-1. Keep the text exactly as the user spoke, without any changes. Do NOT rewrite, rephrase, or restructure the text. Do NOT change the tone or format of the speech.
-2. Any corrections should ONLY be made for grammatical errors or pronunciation/spelling issues (such as homophones or transcription errors).
-3. Double quotation marks should ONLY be inserted where necessary (e.g., around direct quotes or speech).
-4. No text should be altered unless it is a grammatical or ethical mistake.
-5. Return ONLY the cleaned text, nothing else. Do not include any introductory or concluding comments.`
-    
-    expect(systemPrompt).toContain('Keep the text exactly as the user spoke')
-    expect(systemPrompt).toContain('Any corrections should ONLY be made for grammatical errors or pronunciation/spelling issues')
-    expect(systemPrompt).toContain('Double quotation marks should ONLY be inserted where necessary')
-    expect(systemPrompt).toContain('No text should be altered unless it is a grammatical or ethical mistake')
+describe('transcriptSanitizer', () => {
+  it('detects punctuation-only transcripts as not meaningful', () => {
+    expect(isMeaningfulText('.')).toBe(false)
+    expect(isMeaningfulText('... ♪')).toBe(false)
+    expect(isMeaningfulText('component.ts')).toBe(true)
   })
 
+  it('normalizes text for comparison', () => {
+    expect(normalizeForComparison('  Thank YOU!! ')).toBe('thank you')
+  })
+
+  it('filters common Whisper hallucinations on silence', () => {
+    expect(isLikelyHallucination('Thank you.')).toBe(true)
+    expect(isLikelyHallucination('Thanks for watching!')).toBe(true)
+    expect(isLikelyHallucination('Thank you. Thank you. Thank you.')).toBe(true)
+    expect(isLikelyHallucination('...')).toBe(true)
+  })
+
+  it('keeps real speech, including technical terms', () => {
+    expect(isLikelyHallucination('Please update the component.ts file.')).toBe(false)
+    expect(isLikelyHallucination('Run npm run build before you push.')).toBe(false)
+  })
+
+  it('uses no_speech_prob from segments when available', () => {
+    expect(isLikelyHallucination('random words here', [{ no_speech_prob: 0.95 }])).toBe(true)
+    expect(isLikelyHallucination('this is real speech', [{ no_speech_prob: 0.05 }])).toBe(false)
+  })
+
+  it('filters short hallucinations in unsupported languages', () => {    expect(isShortUnsupportedLanguage('Gracias....', 'Spanish')).toBe(true)
+    expect(isShortUnsupportedLanguage('Музыка...', 'Russian')).toBe(true)
+    expect(isShortUnsupportedLanguage('아이고, 수고하세요.', 'Korean')).toBe(true)
+    expect(isShortUnsupportedLanguage('this is English', 'English')).toBe(false)
+    expect(isShortUnsupportedLanguage('यह हिंदी है', 'Hindi')).toBe(false)
+    expect(
+      isShortUnsupportedLanguage(
+        'Questa è una frase lunga abbastanza da poter essere dettatura reale, quindi non va scartata.',
+        'Italian'
+      )
+    ).toBe(false)
+  })
+
+  it('knows the supported languages by code or name', () => {
+    expect(isSupportedLanguage('en')).toBe(true)
+    expect(isSupportedLanguage('English')).toBe(true)
+    expect(isSupportedLanguage('te')).toBe(true)
+    expect(isSupportedLanguage('Icelandic')).toBe(false)
+    expect(isSupportedLanguage(undefined)).toBe(true)
+  })
+
+  it('drops contentless short outputs', () => {
+    expect(isContentless('Oh')).toBe(true)
+    expect(isContentless('so')).toBe(true)
+    expect(isContentless("I'm going to go")).toBe(true)
+    expect(isContentless('Send the invoice to Priya')).toBe(false)
+  })
+
+  it('drops very short, low-confidence output', () => {
+    expect(isLikelyHallucination('Oh', [{ avg_logprob: -0.92 }])).toBe(true)
+    expect(isLikelyHallucination('Stop', [{ avg_logprob: -0.3 }])).toBe(false)
+  })
+
+  it('drops longer output with hallucination-level confidence', () => {
+    expect(isLikelyHallucination("I'm going to go to the next one", [{ avg_logprob: -1.38 }])).toBe(true)
+    expect(isLikelyHallucination('3, 4, 8, and 0. Come on', [{ avg_logprob: -0.99 }])).toBe(true)
+    expect(isLikelyHallucination('Some words here that are not quite sure', [{ avg_logprob: -0.8 }])).toBe(true)
+    expect(isLikelyHallucination('Please update the component.ts file', [{ avg_logprob: -0.31 }])).toBe(false)
+  })
+})
+
+describe('AIEditorService - command mapping', () => {
   it('normalizes voice commands correctly', () => {
     const commandMap = [
       { input: 'Rewrite this professionally', expected: 'rewrite_professionally' },
@@ -130,9 +172,9 @@ describe('TextInsertionService - clipboard logic', () => {
 })
 
 describe('Settings defaults', () => {
-  it('default hotkey is Ctrl+Shift', async () => {
+  it('default hotkey is Ctrl+Win', async () => {
     const { DEFAULT_SETTINGS } = await import('../shared/types')
-    expect(DEFAULT_SETTINGS.primaryHotkey).toBe('Ctrl+Shift')
+    expect(DEFAULT_SETTINGS.primaryHotkey).toBe('Ctrl+Win')
     expect(DEFAULT_SETTINGS.commandPaletteHotkey).toBe('Ctrl+Shift+Enter')
   })
 

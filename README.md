@@ -1,24 +1,27 @@
-# VoxScribe Windows
+# Bhascribe
 
 > System-wide voice dictation for Windows — inspired by Wispr Flow
 
 A production-grade Electron + React + TypeScript desktop app that lets you dictate text **anywhere** on Windows using AI-powered transcription via Groq.
 
+Developed by **Bhaskar Reddy** · [github.com/bhaskarreddydn](https://github.com/bhaskarreddydn)
+
 ---
 
 ## ✨ Features
 
-- 🎙️ **Global Hotkey**: Press `Ctrl+Shift` anywhere to start/stop dictating
+- 🎙️ **Global Hotkey**: Hold `Ctrl+Win` anywhere to start dictating, release to stop
 - 🌐 **Universal Text Insertion**: Works in VS Code, Chrome, Word, Slack, Discord, Notepad — any text field
-- 🤖 **AI Cleanup**: Removes filler words (um, uh, like), fixes grammar and punctuation
+- 🤖 **AI Cleanup**: Removes filler words, fixes grammar, punctuation and technical terms
 - 🖊️ **Writing Styles**: Casual, Professional, Technical, Executive, Friendly
-- 🌍 **Multi-Language**: English, Hindi, Kannada, Tamil, Telugu, Malayalam
-- 📚 **Custom Vocabulary**: Add names, brands, technical terms — AI always spells them right
+- 🌍 **Multi-Language**: English today; more languages coming soon
+- 🌐 **Always English output**: transcribe in either mode, then AI cleanup translates non-English text to English
+- 📚 **Custom Vocabulary**: Add names, brands, technical terms — the models are told to spell them right
 - 📋 **Snippets**: Say "my email" → expands to your email address
 - 🎯 **Voice Commands**: "Rewrite professionally", "Translate to Hindi", "Make shorter", etc.
 - 📊 **History**: Searchable transcription history stored locally
+- 🔇 **No Phantom Text**: Silent or empty recordings insert nothing — no accidental "Thank you"
 - 🔒 **Privacy-First**: No telemetry, all data stored locally
-- 🔇 **Silence & Mic Error Handling**: Smart microphone level monitoring shows a "Mic is not working" warning and prevents API transcription hallucinations (e.g. inserting "Thank you") if the mic is silent or disconnected.
 
 ---
 
@@ -53,8 +56,8 @@ Edit `.env` to override any models:
 ```env
 GROQ_SPEECH_MODEL_FAST=whisper-large-v3-turbo
 GROQ_SPEECH_MODEL_ACCURATE=whisper-large-v3
-GROQ_EDITOR_MODEL_FAST=llama-3.1-8b-instant
-GROQ_EDITOR_MODEL_ACCURATE=llama-3.3-70b-versatile
+GROQ_EDITOR_MODEL_FAST=openai/gpt-oss-20b
+GROQ_EDITOR_MODEL_ACCURATE=openai/gpt-oss-120b
 ```
 
 ### 4. Run in Development
@@ -70,9 +73,9 @@ The app launches and appears in your **system tray** (bottom-right of taskbar). 
 ## 🎙️ How to Use
 
 1. **Click inside any text field** in any app (VS Code, Chrome, Word, Slack...)
-2. **Press `Ctrl+Shift`** — the floating overlay appears and recording starts
-3. **Speak** — the overlay shows a live waveform while listening
-4. **Press `Ctrl+Shift` again** to stop recording
+2. **Hold `Ctrl+Win`** — the floating overlay appears and recording starts
+3. **Speak** — the overlay shows a live indicator while listening
+4. **Release the keys** to stop recording
 5. Your speech is transcribed, cleaned by AI, and typed at your cursor — done! ⚡
 
 ### AI Command Palette
@@ -93,7 +96,7 @@ src/
 ├── main/                    # Electron main process
 │   ├── index.ts             # App entry, window creation
 │   ├── tray.ts              # System tray
-│   ├── hotkeys.ts           # Global hotkeys (Ctrl+Shift)
+│   ├── hotkeys.ts           # Global hotkeys (Ctrl+Win)
 │   ├── logger.ts            # Winston logging
 │   ├── store.ts             # electron-store settings
 │   ├── ipc/                 # IPC handlers
@@ -107,11 +110,12 @@ src/
 │       ├── interfaces.ts    # ITranscriptionProvider, IAIEditor, ICommandProcessor
 │       ├── GroqSpeechService.ts    # Whisper transcription
 │       ├── AIEditorService.ts      # LLM cleanup & commands
+│       ├── transcriptSanitizer.ts   # Silence / hallucination filtering
 │       ├── TextInsertionService.ts # Clipboard + Ctrl+V insertion
 │       ├── AudioRecordingService.ts
-│       └── DatabaseService.ts     # SQLite (better-sqlite3)
+│       └── DatabaseService.ts     # SQLite (sql.js)
 ├── preload/
-│   ├── index.ts             # contextBridge API (window.voxScribeAPI)
+│   ├── index.ts             # contextBridge API (window.bhascribeAPI)
 │   └── types.d.ts
 ├── renderer/                # React frontend
 │   ├── src/
@@ -147,8 +151,10 @@ src/
 |----------|----------|---------|-------------|
 | `GROQ_SPEECH_MODEL_FAST` | ❌ | `whisper-large-v3-turbo` | Fast transcription model |
 | `GROQ_SPEECH_MODEL_ACCURATE` | ❌ | `whisper-large-v3` | Accurate transcription model |
-| `GROQ_EDITOR_MODEL_FAST` | ❌ | `llama-3.1-8b-instant` | Fast AI cleanup model |
-| `GROQ_EDITOR_MODEL_ACCURATE` | ❌ | `llama-3.3-70b-versatile` | Accurate AI cleanup model |
+| `GROQ_EDITOR_MODEL_FAST` | ❌ | `openai/gpt-oss-20b` | Fast AI cleanup model |
+| `GROQ_EDITOR_MODEL_ACCURATE` | ❌ | `openai/gpt-oss-120b` | Accurate AI cleanup model |
+
+> Note: Groq retired `llama-3.1-8b-instant` and `llama-3.3-70b-versatile` on 2026-08-16. The defaults above are the current free-tier replacements.
 
 ---
 
@@ -174,7 +180,7 @@ npm test
 
 ## 🔌 Extensibility
 
-VoxScribe is designed for future provider swapping:
+Bhascribe is designed for future provider swapping:
 
 - **`ITranscriptionProvider`** — Swap Groq for OpenAI, Gemini, or local Whisper
 - **`IAIEditor`** — Swap LLM backend for any model

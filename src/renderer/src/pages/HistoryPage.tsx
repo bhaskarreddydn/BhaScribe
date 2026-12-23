@@ -27,6 +27,7 @@ function HistoryCard({
 }) {
   const [expanded, setExpanded] = useState(false)
   const text = entry.cleanedTranscript || entry.originalTranscript
+  const isError = entry.status === 'error'
 
   return (
     <div
@@ -44,6 +45,21 @@ function HistoryCard({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 12, color: '#8888a8' }}>{formatRelativeTime(entry.timestamp)}</span>
+          {isError && (
+            <span
+              style={{
+                fontSize: 11,
+                color: '#ff8888',
+                background: 'rgba(255,80,80,0.12)',
+                border: '1px solid rgba(255,80,80,0.25)',
+                padding: '2px 8px',
+                borderRadius: 20,
+                fontWeight: 600
+              }}
+            >
+              Failed
+            </span>
+          )}
           {entry.writingStyle && (
             <span
               style={{
@@ -74,37 +90,68 @@ function HistoryCard({
             </span>
           )}
           <span style={{ fontSize: 11, color: '#555568' }}>
-            {entry.wordCount} words · {Math.round(entry.durationMs / 1000)}s
+            {isError
+              ? `${Math.round(entry.durationMs / 1000)}s`
+              : `${entry.wordCount} words · ${Math.round(entry.durationMs / 1000)}s`}
           </span>
         </div>
 
         {/* Actions */}
         <div style={{ display: 'flex', gap: 6 }}>
-          <button
-            onClick={onCopy}
-            title="Copy text"
-            style={{
-              background: 'transparent',
-              border: '1px solid rgba(255,255,255,0.08)',
-              borderRadius: 6,
-              padding: '4px 10px',
-              fontSize: 11,
-              color: '#8888a8',
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              transition: 'all 0.15s'
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = 'rgba(255,255,255,0.06)'
-              e.currentTarget.style.color = '#c8c8d8'
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'transparent'
-              e.currentTarget.style.color = '#8888a8'
-            }}
-          >
-            Copy
-          </button>
+          {entry.audioPath && (
+            <button
+              onClick={() => window.bhascribeAPI.showAudioInFolder(entry.audioPath as string)}
+              title="Open the folder containing the kept audio"
+              style={{
+                background: 'transparent',
+                border: '1px solid rgba(124,111,247,0.25)',
+                borderRadius: 6,
+                padding: '4px 10px',
+                fontSize: 11,
+                color: '#8f86ff',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                transition: 'all 0.15s'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = 'rgba(124,111,247,0.12)'
+                e.currentTarget.style.color = '#b8b4ff'
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'transparent'
+                e.currentTarget.style.color = '#8f86ff'
+              }}
+            >
+              Show in Folder
+            </button>
+          )}
+          {!isError && (
+            <button
+              onClick={onCopy}
+              title="Copy text"
+              style={{
+                background: 'transparent',
+                border: '1px solid rgba(255,255,255,0.08)',
+                borderRadius: 6,
+                padding: '4px 10px',
+                fontSize: 11,
+                color: '#8888a8',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                transition: 'all 0.15s'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = 'rgba(255,255,255,0.06)'
+                e.currentTarget.style.color = '#c8c8d8'
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'transparent'
+                e.currentTarget.style.color = '#8888a8'
+              }}
+            >
+              Copy
+            </button>
+          )}
           <button
             onClick={onDelete}
             title="Delete"
@@ -133,25 +180,46 @@ function HistoryCard({
         </div>
       </div>
 
-      {/* Transcript text */}
-      <p
-        style={{
-          fontSize: 14,
-          color: '#c8c8d8',
-          lineHeight: 1.65,
-          cursor: 'pointer',
-          display: '-webkit-box',
-          WebkitLineClamp: expanded ? 'unset' : 2,
-          WebkitBoxOrient: 'vertical',
-          overflow: expanded ? 'visible' : 'hidden'
-        }}
-        onClick={() => setExpanded(!expanded)}
-      >
-        {text}
-      </p>
+      {/* Transcript text or error details */}
+      {isError ? (
+        <div
+          style={{
+            padding: '10px 14px',
+            background: 'rgba(255,80,80,0.06)',
+            border: '1px solid rgba(255,80,80,0.12)',
+            borderRadius: 8
+          }}
+        >
+          <div style={{ fontSize: 11, color: '#ff8888', marginBottom: 4 }}>This dictation failed:</div>
+          <p style={{ fontSize: 13, color: '#ffb3b3', lineHeight: 1.6 }}>
+            {entry.errorMessage || 'Unknown error'}
+          </p>
+          {entry.audioPath && (
+            <div style={{ fontSize: 11, color: '#555568', marginTop: 8, wordBreak: 'break-all' }}>
+              Audio kept at: {entry.audioPath}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p
+          style={{
+            fontSize: 14,
+            color: '#c8c8d8',
+            lineHeight: 1.65,
+            cursor: 'pointer',
+            display: '-webkit-box',
+            WebkitLineClamp: expanded ? 'unset' : 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: expanded ? 'visible' : 'hidden'
+          }}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {text}
+        </p>
+      )}
 
       {/* Show original if different */}
-      {expanded && entry.cleanedTranscript && entry.originalTranscript !== entry.cleanedTranscript && (
+      {!isError && expanded && entry.cleanedTranscript && entry.originalTranscript !== entry.cleanedTranscript && (
         <div style={{ marginTop: 12, padding: '10px 14px', background: 'rgba(0,0,0,0.3)', borderRadius: 8 }}>
           <div style={{ fontSize: 11, color: '#555568', marginBottom: 4 }}>Original transcript:</div>
           <p style={{ fontSize: 12, color: '#666680', lineHeight: 1.5 }}>{entry.originalTranscript}</p>
@@ -251,7 +319,7 @@ export function HistoryPage() {
           <div style={{ textAlign: 'center', padding: 60 }}>
             <div style={{ fontSize: 40, marginBottom: 16 }}>🎙️</div>
             <div style={{ fontSize: 16, color: '#555568', marginBottom: 8 }}>No dictations yet</div>
-            <div style={{ fontSize: 13, color: '#333345' }}>Press Ctrl+Alt+Space to start your first dictation</div>
+            <div style={{ fontSize: 13, color: '#333345' }}>Hold Ctrl+Win to start your first dictation</div>
           </div>
         ) : (
           entries.map((entry) => (

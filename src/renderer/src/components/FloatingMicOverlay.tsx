@@ -3,6 +3,7 @@ import { useRecordingStore } from '../store/recordingStore'
 import { useAudioRecorder } from '../hooks/useAudioRecorder'
 import { useMicrophoneLevel } from '../hooks/useMicrophoneLevel'
 import { useSettingsStore } from '../store/settingsStore'
+import { extractSpeech } from '../lib/audioAnalysis'
 
 
 const STATE_CONFIG = {
@@ -18,11 +19,11 @@ export function FloatingMicOverlay() {
   const { startRecording, stopRecording, cancelRecording } = useAudioRecorder()
   const { settings, loadSettings } = useSettingsStore()
   const isListening = recordingState === 'listening'
-  const level = useMicrophoneLevel(isListening)
+  const level = useMicrophoneLevel(isListening, settings.microphoneDeviceId)
   const [visible, setVisible] = useState(true)
-  const [isSilent, setIsSilent] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
   const hasAudioInputRef = React.useRef(false)
+  const speechFramesRef = React.useRef(0)
   const leaveTimeoutRef = React.useRef<NodeJS.Timeout | null>(null)
 
   const config = STATE_CONFIG[recordingState]
@@ -36,7 +37,7 @@ export function FloatingMicOverlay() {
   useEffect(() => {
     loadSettings()
     
-    const unsub = window.voxScribeAPI.onSettingsChanged(() => {
+    const unsub = window.bhascribeAPI.onSettingsChanged(() => {
       loadSettings()
     })
 
@@ -52,7 +53,7 @@ export function FloatingMicOverlay() {
   useEffect(() => {
     if (!settings.overlayInteractable) {
       setIsHovered(false)
-      window.voxScribeAPI.setIgnoreMouseEvents(true)
+      window.bhascribeAPI.setIgnoreMouseEvents(true)
       if (leaveTimeoutRef.current) {
         clearTimeout(leaveTimeoutRef.current)
         leaveTimeoutRef.current = null
@@ -64,30 +65,24 @@ export function FloatingMicOverlay() {
   useEffect(() => {
     if (recordingState === 'listening') {
       hasAudioInputRef.current = false
+      speechFramesRef.current = 0
     }
   }, [recordingState])
 
-  // Track silence during listening state
+  // Track whether a human actually spoke while listening. A single noisy
+  // frame is not enough: we need several frames of sustained signal.
   useEffect(() => {
-    if (recordingState !== 'listening') {
-      setIsSilent(false)
-      return
+    if (recordingState !== 'listening') return
+    if (level > 8) {
+      speechFramesRef.current += 1
+      if (speechFramesRef.current >= 3) {
+        hasAudioInputRef.current = true
+      }
     }
-    if (level > 0) {
-      setIsSilent(false)
-      hasAudioInputRef.current = true
-      return
-    }
-    const timer = setTimeout(() => {
-      setIsSilent(true)
-    }, 2000)
-    return () => clearTimeout(timer)
   }, [level, recordingState])
 
-  const showStatusMessage = isError || (recordingState === 'listening' && isSilent)
-  const statusMessage = isError
-    ? (lastError || 'Microphone error. Check settings.')
-    : 'Microphone is not working. Please check your mic.'
+  const showStatusMessage = isError
+  const statusMessage = lastError || 'Microphone error. Check settings.'
 
   // Hover handlers
   const handleMouseEnter = () => {
@@ -97,7 +92,7 @@ export function FloatingMicOverlay() {
         leaveTimeoutRef.current = null
       }
       setIsHovered(true)
-      window.voxScribeAPI.setIgnoreMouseEvents(false)
+      window.bhascribeAPI.setIgnoreMouseEvents(false)
     }
   }
 
@@ -108,7 +103,7 @@ export function FloatingMicOverlay() {
       }
       leaveTimeoutRef.current = setTimeout(() => {
         setIsHovered(false)
-        window.voxScribeAPI.setIgnoreMouseEvents(true)
+        window.bhascribeAPI.setIgnoreMouseEvents(true)
         leaveTimeoutRef.current = null
       }, 300)
     }
@@ -122,8 +117,8 @@ export function FloatingMicOverlay() {
       leaveTimeoutRef.current = null
     }
     setIsHovered(false)
-    window.voxScribeAPI.setIgnoreMouseEvents(true)
-    await window.voxScribeAPI.startRecordingFromOverlay()
+    window.bhascribeAPI.setIgnoreMouseEvents(true)
+    await window.bhascribeAPI.startRecordingFromOverlay()
   }
 
   const handleDoneRecording = async (e: React.MouseEvent) => {
@@ -133,8 +128,8 @@ export function FloatingMicOverlay() {
       leaveTimeoutRef.current = null
     }
     setIsHovered(false)
-    window.voxScribeAPI.setIgnoreMouseEvents(true)
-    await window.voxScribeAPI.stopRecordingFromOverlay()
+    window.bhascribeAPI.setIgnoreMouseEvents(true)
+    await window.bhascribeAPI.stopRecordingFromOverlay()
   }
 
   const handleCancelRecording = async (e: React.MouseEvent) => {
@@ -144,20 +139,20 @@ export function FloatingMicOverlay() {
       leaveTimeoutRef.current = null
     }
     setIsHovered(false)
-    window.voxScribeAPI.setIgnoreMouseEvents(true)
+    window.bhascribeAPI.setIgnoreMouseEvents(true)
     cancelRecording()
-    await window.voxScribeAPI.cancelRecordingFromOverlay()
+    await window.bhascribeAPI.cancelRecordingFromOverlay()
     setRecordingState('idle')
   }
 
   // Listen for IPC events from main process
   useEffect(() => {
-    const unsubShow = window.voxScribeAPI.onOverlayShow(() => setVisible(true))
-    const unsubHide = window.voxScribeAPI.onOverlayHide(() => {
+    const unsubShow = window.bhascribeAPI.onOverlayShow(() => setVisible(true))
+    const unsubHide = window.bhascribeAPI.onOverlayHide(() => {
       setTimeout(() => setVisible(false), 350)
     })
 
-    const unsubRecording = window.voxScribeAPI.onRecordingStateChange(async (state) => {
+    const unsubRecording = window.bhascribeAPI.onRecordingStateChange(async (state) => {
       if (state === 'listening') {
         hasAudioInputRef.current = false
         setRecordingState('listening')
@@ -165,7 +160,7 @@ export function FloatingMicOverlay() {
       }
     })
 
-    const unsubStop = window.voxScribeAPI.onStopRecording(async () => {
+    const unsubStop = window.bhascribeAPI.onStopRecording(async () => {
       setRecordingState('processing')
       const result = await stopRecording()
 
@@ -176,24 +171,61 @@ export function FloatingMicOverlay() {
 
       try {
         const arrayBuffer = await result.blob.arrayBuffer()
-        const transcriptionResult = await window.voxScribeAPI.transcribeAudio(
-          arrayBuffer,
-          result.format,
-          !hasAudioInputRef.current
+
+        // Decide from the actual recorded audio whether a human spoke, and
+        // trim silence so Whisper has nothing to hallucinate on.
+        // Falls back to the live level meter if decoding fails.
+        let isSilent = !hasAudioInputRef.current
+        let audioToSend = arrayBuffer
+        let formatToSend = result.format
+        let audioStats: { rms: number; peak: number; speechMs: number; longestRunMs: number; durationMs: number } | undefined
+
+        try {
+          const extraction = await extractSpeech(arrayBuffer)
+          if (extraction) {
+            isSilent = extraction.wav === null
+            audioStats = {
+              rms: extraction.analysis.rms,
+              peak: extraction.analysis.peak,
+              speechMs: extraction.analysis.speechMs,
+              longestRunMs: extraction.analysis.longestSpeechRunMs,
+              durationMs: extraction.analysis.durationMs
+            }
+            if (extraction.wav) {
+              audioToSend = extraction.wav
+              formatToSend = 'wav'
+            }
+          }
+        } catch (err) {
+          console.warn('[Overlay] Audio analysis failed, using live level:', err)
+        }
+
+        const transcriptionResult = await window.bhascribeAPI.transcribeAudio(
+          audioToSend,
+          formatToSend,
+          isSilent,
+          result.durationMs,
+          audioStats
         )
 
         if (transcriptionResult.success) {
+          // Nothing meaningful was said - return to idle without any message.
+          if (transcriptionResult.skipped) {
+            setRecordingState('idle')
+            return
+          }
           setRecordingState('inserting')
           setTimeout(() => setRecordingState('idle'), 800)
         } else {
           setLastError(transcriptionResult.error || 'Transcription failed')
           setRecordingState('error')
-          setTimeout(() => setRecordingState('idle'), 2500)
+          // Keep the error visible long enough to read (rate limits etc.).
+          setTimeout(() => setRecordingState('idle'), 8000)
         }
       } catch (err: any) {
         setLastError(err.message)
         setRecordingState('error')
-        setTimeout(() => setRecordingState('idle'), 2500)
+        setTimeout(() => setRecordingState('idle'), 8000)
       }
     })
 

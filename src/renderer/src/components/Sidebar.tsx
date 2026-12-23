@@ -74,7 +74,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   const [version, setVersion] = React.useState('1.0.0')
 
   React.useEffect(() => {
-    window.voxScribeAPI.getVersion().then(setVersion).catch(() => {})
+    window.bhascribeAPI.getVersion().then(setVersion).catch(() => {})
   }, [])
 
   const navigate = (page: Page) => {
@@ -116,7 +116,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
             </svg>
           </div>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: '#e8e8f0', lineHeight: 1.2 }}>VoxScribe</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: '#e8e8f0', lineHeight: 1.2 }}>Bhascribe</div>
             <div style={{ fontSize: 11, color: '#555568', lineHeight: 1.2 }}>Voice Dictation</div>
           </div>
         </div>
@@ -174,8 +174,34 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       </nav>
 
       {/* Version footer */}
-      <div style={{ fontSize: 11, color: '#333345', textAlign: 'center', paddingTop: 12 }}>
-        VoxScribe v{version}
+      <div
+        style={{
+          paddingTop: 14,
+          marginTop: 8,
+          borderTop: '1px solid rgba(255,255,255,0.06)',
+          textAlign: 'center',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 3
+        }}
+      >
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#b8b4ff', letterSpacing: '0.02em' }}>
+          Bhascribe v{version}
+        </div>
+        <div style={{ fontSize: 11, fontWeight: 500, color: '#a0a0b8' }}>
+          Developed by Bhaskar Reddy
+        </div>
+        <a
+          href="https://github.com/bhaskarreddydn"
+          target="_blank"
+          rel="noreferrer"
+          style={{ fontSize: 11, color: '#8f86ff', textDecoration: 'none', fontWeight: 500 }}
+          onMouseEnter={(e) => (e.currentTarget.style.textDecoration = 'underline')}
+          onMouseLeave={(e) => (e.currentTarget.style.textDecoration = 'none')}
+        >
+          github.com/bhaskarreddydn
+        </a>
       </div>
     </aside>
   )

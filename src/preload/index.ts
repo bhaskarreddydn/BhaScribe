@@ -3,15 +3,21 @@ import { IPC } from '../shared/types'
 import type { AppSettings, DictationEntry, Snippet, TranscriptionResult } from '../shared/types'
 
 // Expose a typed, secure API to renderer processes
-const voxScribeAPI = {
+const bhascribeAPI = {
   // ─── Audio ─────────────────────────────────────────────────────────────────
 
   /**
    * Send audio blob to main process for transcription pipeline.
    * Returns the transcription result.
    */
-  transcribeAudio: (buffer: ArrayBuffer, format: string, isSilent?: boolean): Promise<TranscriptionResult> =>
-    ipcRenderer.invoke(IPC.AUDIO_TRANSCRIBE, { buffer, format, isSilent }),
+  transcribeAudio: (
+    buffer: ArrayBuffer,
+    format: string,
+    isSilent?: boolean,
+    durationMs?: number,
+    audioStats?: { rms: number; peak: number; speechMs: number; longestRunMs: number; durationMs: number }
+  ): Promise<TranscriptionResult> =>
+    ipcRenderer.invoke(IPC.AUDIO_TRANSCRIBE, { buffer, format, isSilent, durationMs, audioStats }),
 
   /**
    * Execute an AI command on selected text.
@@ -40,6 +46,9 @@ const voxScribeAPI = {
 
   clearHistory: (): Promise<void> =>
     ipcRenderer.invoke(IPC.HISTORY_CLEAR),
+
+  showAudioInFolder: (filePath: string): Promise<boolean> =>
+    ipcRenderer.invoke(IPC.AUDIO_SHOW_IN_FOLDER, filePath),
 
   // ─── Snippets ──────────────────────────────────────────────────────────────
 
@@ -143,6 +152,6 @@ const voxScribeAPI = {
     ipcRenderer.invoke('overlay:cancel-recording')
 }
 
-contextBridge.exposeInMainWorld('voxScribeAPI', voxScribeAPI)
+contextBridge.exposeInMainWorld('bhascribeAPI', bhascribeAPI)
 
-export type VoxScribeAPI = typeof voxScribeAPI
+export type BhascribeAPI = typeof bhascribeAPI

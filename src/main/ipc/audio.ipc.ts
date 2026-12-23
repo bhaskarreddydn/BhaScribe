@@ -1,4 +1,5 @@
-import { ipcMain } from 'electron'
+import { ipcMain, shell } from 'electron'
+import fs from 'fs'
 import { IPC } from '../../shared/types'
 import { GroqSpeechService } from '../services/GroqSpeechService'
 import { AIEditorService } from '../services/AIEditorService'
@@ -43,17 +44,58 @@ export function resetGroqServices(): void {
   aiEditor = null
 }
 
-export function registerAudioIPC(): void {
-  // Receive audio blob from renderer, run full pipeline
-  ipcMain.handle(IPC.AUDIO_TRANSCRIBE, async (_, payload: { buffer: ArrayBuffer; format: string; isSilent?: boolean }) => {
-    const startTime = Date.now()
-    logger.info('[IPC:audio] Transcription pipeline started')
+/** Turn raw provider errors into something a user can act on. */
+function friendlyError(message: string): string {
+  const lower = message.toLowerCase()
+  if (message.includes('429') || lower.includes('rate limit')) {
+    return 'Groq free-tier limit reached. Wait a few minutes, then try again. The audio was kept in History.'
+  }
+  if (
+    message.includes('401') ||
+    message.includes('403') ||
+    lower.includes('api key') ||
+    lower.includes('apikey') ||
+    lower.includes('unauthorized')
+  ) {
+    return 'Your Groq API key is invalid or expired. Please update it in Settings.'
+  }
+  return message
+}
 
-    if (payload.isSilent) {
-      logger.info('[IPC:audio] Microphone is silent/not working. Bypassing transcription.')
+export function registerAudioIPC(): void {
+  // Remove stale temp files and expired retained recordings on startup.
+  getAudioService().cleanup()
+
+  // Receive audio blob from renderer, run full pipeline
+  ipcMain.handle(IPC.AUDIO_TRANSCRIBE, async (_, payload: {
+    buffer: ArrayBuffer
+    format: string
+    isSilent?: boolean
+    durationMs?: number
+    audioStats?: { rms: number; peak: number; speechMs: number; longestRunMs: number; durationMs: number }
+  }) => {
+    const startTime = Date.now()
+    const stats = payload.audioStats
+    logger.info(
+      `[IPC:audio] Transcription pipeline started (${payload.durationMs ?? '?'}ms, ${payload.buffer?.byteLength ?? 0} bytes` +
+        (stats
+          ? `, audio rms=${stats.rms.toFixed(3)} peak=${stats.peak.toFixed(3)} speech=${Math.round(stats.speechMs)}ms run=${Math.round(stats.longestRunMs)}ms/${Math.round(stats.durationMs)}ms`
+          : '') +
+        ')'
+    )
+
+    // Nothing worth sending to the API: no speech-level audio, a clip that is
+    // too short, or an essentially empty payload.
+    const tooShort = payload.durationMs !== undefined && payload.durationMs < 500
+    const tooSmall = !payload.buffer || payload.buffer.byteLength < 1024
+
+    if (payload.isSilent || tooShort || tooSmall) {
+      logger.info(
+        `[IPC:audio] Skipping transcription silently (silent=${!!payload.isSilent}, tooShort=${tooShort}, tooSmall=${tooSmall})`
+      )
       return {
-        success: false,
-        error: 'Mic is not working',
+        success: true,
+        skipped: true,
         originalTranscript: '',
         cleanedTranscript: '',
         languageDetected: '',
@@ -63,10 +105,31 @@ export function registerAudioIPC(): void {
 
     let audioPath: string | null = null
 
+    // Record a failure in history and keep a copy of the audio so nothing is lost.
+    const recordFailure = (message: string): string => {
+      const friendly = friendlyError(message)
+      try {
+        const retained = audioPath ? getAudioService().retainFailedAudio(audioPath) : null
+        getDb().insertHistory({
+          durationMs: Date.now() - startTime,
+          originalTranscript: '',
+          status: 'error',
+          errorMessage: friendly,
+          audioPath: retained ?? undefined
+        })
+        logger.info(`[IPC:audio] Recorded failure in history: ${friendly}`)
+      } catch (err: any) {
+        logger.warn(`[IPC:audio] Failed to record error in history: ${err.message}`)
+      }
+      return friendly
+    }
+
     try {
       const settings = getSettingsStore()
       const writingStyle = settings.get('writingStyle')
-      const language = settings.get('language')
+      // Multi-language is disabled for now: always use English.
+      // Re-enable by restoring the language setting (see SettingsPage).
+      const language = 'en'
       const aiCleanupEnabled = settings.get('aiCleanupEnabled')
       const vocabulary = getDb().getVocabulary()
 
@@ -77,19 +140,45 @@ export function registerAudioIPC(): void {
       )
 
       // 2. Transcribe with Groq Whisper
+      // Vocabulary terms are passed as a prompt hint so the speech model spells them correctly.
+      const promptHint = vocabulary.length > 0 ? `Vocabulary: ${vocabulary.join(', ')}` : undefined
+
       let speech = getGroqService()
-      let result = await speech.transcribeAudio(audioPath, language === 'auto' ? undefined : language)
+
+      let result = await speech.transcribeAudio(
+        audioPath!,
+        language,
+        promptHint
+      )
 
       if (!result.success && result.error && (result.error.includes('401') || result.error.includes('403') || result.error.toLowerCase().includes('api key') || result.error.toLowerCase().includes('apikey') || result.error.toLowerCase().includes('unauthorized'))) {
         logger.warn('[IPC:audio] API key exception detected during transcription. Prompting user...')
         await ensureValidApiKey(true, 'Your Groq API key is invalid or expired. Please update it.')
         resetGroqServices()
         speech = getGroqService()
-        result = await speech.transcribeAudio(audioPath, language === 'auto' ? undefined : language)
+        result = await speech.transcribeAudio(
+          audioPath!,
+          language,
+          promptHint
+        )
       }
 
-      if (!result.success || !result.originalTranscript.trim()) {
-        return { success: false, error: result.error || 'Empty transcription' }
+      if (!result.success) {
+        const message = recordFailure(result.error || 'Transcription failed')
+        return { success: false, error: message }
+      }
+
+      // Nothing meaningful was said (silence, noise or a hallucination) - do nothing.
+      if (result.skipped || !result.originalTranscript.trim()) {
+        logger.info('[IPC:audio] Empty transcription. Nothing to insert.')
+        return {
+          success: true,
+          skipped: true,
+          originalTranscript: '',
+          cleanedTranscript: '',
+          languageDetected: result.languageDetected || '',
+          durationMs: Date.now() - startTime
+        }
       }
 
       // 3. Check for snippet expansion
@@ -120,6 +209,17 @@ export function registerAudioIPC(): void {
       }
 
       // 5. Insert text into active window
+      if (!finalText.trim()) {
+        logger.info('[IPC:audio] Cleanup produced empty text. Nothing to insert.')
+        return {
+          success: true,
+          skipped: true,
+          originalTranscript: result.originalTranscript,
+          cleanedTranscript: '',
+          languageDetected: result.languageDetected,
+          durationMs: Date.now() - startTime
+        }
+      }
       await TextInsertionService.insertText(finalText)
 
       // 6. Save to history
@@ -144,12 +244,29 @@ export function registerAudioIPC(): void {
       }
     } catch (err: any) {
       logger.error(`[IPC:audio] Pipeline error: ${err.message}`)
-      return { success: false, error: err.message }
+      const message = recordFailure(err.message)
+      return { success: false, error: message }
     } finally {
       // Always clean up temp audio file
       if (audioPath) {
         getAudioService().deleteAudioFile(audioPath)
       }
+    }
+  })
+
+  // Reveal a retained recording in Explorer (Show in Folder button)
+  ipcMain.handle(IPC.AUDIO_SHOW_IN_FOLDER, (_, filePath: string) => {
+    try {
+      const audio = getAudioService()
+      if (!filePath || !audio.isManagedPath(filePath) || !fs.existsSync(filePath)) {
+        logger.warn(`[IPC:audio] Cannot reveal file: ${filePath}`)
+        return false
+      }
+      shell.showItemInFolder(filePath)
+      return true
+    } catch (err: any) {
+      logger.warn(`[IPC:audio] Show in folder failed: ${err.message}`)
+      return false
     }
   })
 

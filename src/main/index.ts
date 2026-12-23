@@ -1,5 +1,6 @@
 import { app, BrowserWindow, shell, ipcMain } from 'electron'
 import { join } from 'path'
+import fs from 'fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import dotenv from 'dotenv'
 import { createTray, destroyTray } from './tray'
@@ -22,6 +23,48 @@ let dashboardWindow: BrowserWindow | null = null
 let overlayWindow: BrowserWindow | null = null
 let commandPaletteWindow: BrowserWindow | null = null
 let isQuitting = false
+
+// The app was renamed from VoxScribe to Bhascribe, which changes Electron's
+// userData directory. Copy the old settings and history across once so the
+// user keeps their API key, preferences and dictation history.
+const OLD_APP_DATA_DIRS = ['VoxScribe', 'voxscribe-windows']
+// [source file name, target file name]
+const FILES_TO_MIGRATE: Array<[string, string]> = [
+  ['voxscribe-settings.json', 'bhascribe-settings.json'],
+  ['voxscribe.db', 'bhascribe.db']
+]
+
+function migrateFile(sourceDir: string, sourceName: string, targetDir: string, targetName: string): void {
+  const source = join(sourceDir, sourceName)
+  const target = join(targetDir, targetName)
+  if (fs.existsSync(source) && !fs.existsSync(target)) {
+    fs.copyFileSync(source, target)
+    logger.info(`[App] Migrated ${sourceName} -> ${targetName} from ${sourceDir}`)
+  }
+}
+
+function migrateUserData(): void {
+  try {
+    const appData = app.getPath('appData')
+    const newDir = app.getPath('userData')
+    fs.mkdirSync(newDir, { recursive: true })
+
+    for (const oldName of OLD_APP_DATA_DIRS) {
+      const oldDir = join(appData, oldName)
+      if (oldDir === newDir || !fs.existsSync(oldDir)) continue
+      for (const [sourceName, targetName] of FILES_TO_MIGRATE) {
+        migrateFile(oldDir, sourceName, newDir, targetName)
+      }
+    }
+
+    // Rename files left behind in the current folder by earlier builds.
+    for (const [sourceName, targetName] of FILES_TO_MIGRATE) {
+      migrateFile(newDir, sourceName, newDir, targetName)
+    }
+  } catch (err: any) {
+    logger.error(`[App] User data migration failed: ${err.message}`)
+  }
+}
 
 function shouldStartHidden(): boolean {
   return process.argv.includes('--hidden') || app.getLoginItemSettings().wasOpenedAsHidden
@@ -194,8 +237,11 @@ if (!gotTheLock) {
   })
 
   app.whenReady().then(async () => {
-    // Set app user model id for Windows
-    electronApp.setAppUserModelId('com.voxscribe.windows')
+    // Copy data from the old app name before anything reads settings or the database
+    migrateUserData()
+
+    // Bhascribe's Windows app id (matches build.appId in package.json).
+    electronApp.setAppUserModelId('com.bhascribe.windows')
 
     // Sync login item settings with launchOnStartup setting
     try {
@@ -260,8 +306,8 @@ if (!gotTheLock) {
     // Prune old history on startup
     pruneOldHistory()
 
-    logger.info('✅ VoxScribe Windows started successfully')
-    logger.info(`📝 Hold Ctrl+Shift to start dictating`)
+    logger.info('✅ Bhascribe Windows started successfully')
+    logger.info(`📝 Hold Ctrl+Win to start dictating`)
   })
 
   app.on('window-all-closed', () => {
