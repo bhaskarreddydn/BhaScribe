@@ -54,7 +54,7 @@
     "vitest": "^2.1.8"
   },
   "build": {
-    "appId": "com.voxscribe.windows",
+    "appId": "com.bhascribe.windows",
     "productName": "BhaScribe",
     "copyright": "Copyright © 2026 Bhaskar Reddy",
     "npmRebuild": false,

@@ -240,9 +240,9 @@ if (!gotTheLock) {
     // Copy data from the old app name before anything reads settings or the database
     migrateUserData()
 
-    // Keep the original app id so Windows treats this as an upgrade of an
-    // existing VoxScribe install instead of a separate app.
-    electronApp.setAppUserModelId('com.voxscribe.windows')
+    // BhaScribe's own app id: the old VoxScribe install is ignored and left
+    // untouched; only BhaScribe versions upgrade each other.
+    electronApp.setAppUserModelId('com.bhascribe.windows')
 
     // Sync login item settings with launchOnStartup setting
     try {
