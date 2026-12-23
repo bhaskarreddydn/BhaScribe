@@ -39,7 +39,7 @@ export function FloatingMicOverlay() {
       setNoSignal(false)
       return
     }
-    if (level > 3) {
+    if (level > 2.5) {
       setNoSignal(false)
       return
     }
@@ -591,7 +591,7 @@ export function FloatingMicOverlay() {
             pointerEvents: 'none'
           }}
         >
-          No audio detected
+          No audio detected - move closer or check your mic
         </div>
       )}
     </div>
