@@ -25,15 +25,16 @@ export interface SpeechExtraction {
 }
 
 const FRAME_MS = 20
-// ~ -32 dBFS. Above typical room noise, below normal speech.
-const SPEECH_RMS_THRESHOLD = 0.025
+// ~ -38 dBFS. Sensitive enough for a mic across the desk; the transcript
+// filters (confidence, content, language) handle any noise that gets through.
+const SPEECH_RMS_THRESHOLD = 0.012
 // At least this much speech-level audio is required to consider it speech.
 export const MIN_SPEECH_MS = 180
 // Speech is sustained; keyboard clicks and pops are not. Require one continuous run.
 // Kept low so quiet speech is not discarded (clicks are typically 20-60ms).
 export const MIN_SPEECH_RUN_MS = 120
 // Lower threshold used only for trimming silence around real speech.
-const TRIM_RMS_THRESHOLD = 0.008
+const TRIM_RMS_THRESHOLD = 0.004
 const PADDING_MS = 250
 const DECODE_SAMPLE_RATE = 16000
 

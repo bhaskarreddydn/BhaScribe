@@ -73,7 +73,7 @@ export function FloatingMicOverlay() {
   // frame is not enough: we need several frames of sustained signal.
   useEffect(() => {
     if (recordingState !== 'listening') return
-    if (level > 8) {
+    if (level > 4) {
       speechFramesRef.current += 1
       if (speechFramesRef.current >= 3) {
         hasAudioInputRef.current = true

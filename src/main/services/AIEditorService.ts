@@ -6,14 +6,13 @@ import { getSettingsStore } from '../store'
 
 // Style guidance is applied *while cleaning*, not as a full rewrite.
 const STYLE_PROMPTS: Record<WritingStyle, string> = {
-  casual: 'Keep it casual and conversational: contractions and natural phrasing are welcome.',
-  professional:
-    'Keep it professional and polished: complete sentences, correct punctuation, no slang.',
+  casual: 'Tone: casual and conversational. Keep all content.',
+  professional: 'Tone: professional and polished. Keep all content.',
   technical:
-    'Keep it technical and precise: preserve code, file names, commands, paths and identifiers verbatim, and use correct technical terminology.',
+    'Tone: precise and technical. Keep all content, and preserve code, file names, commands, paths and identifiers verbatim.',
   executive:
-    'Keep it executive-level: concise, direct and authoritative. Cut redundancy but keep the meaning.',
-  friendly: 'Keep it warm and friendly: approachable, personable phrasing.'
+    'Tone: concise and authoritative. Tighten wording only - never drop ideas, details or examples.',
+  friendly: 'Tone: warm and friendly. Keep all content.'
 }
 
 const TECHNICAL_FIDELITY = `TECHNICAL TERM FIDELITY:
@@ -80,20 +79,22 @@ export class AIEditorService implements IAIEditor {
         ? `\n\nCUSTOM VOCABULARY (always spell these exactly like this): ${vocabulary.join(', ')}`
         : ''
 
-    const systemPrompt = `You are a speech-to-text cleanup editor. Turn the raw transcript into clean, readable text without changing what the speaker meant.
+    const systemPrompt = `You are a speech-to-text cleanup editor. Lightly edit the raw transcript. NEVER rewrite, condense or summarize it.
 
-Rules:
-1. Fix only transcription problems: homophones, misheard words, missing punctuation, capitalization, and the spelling of names and technical terms.
-2. Do NOT add new information, opinions, or commentary. Do NOT summarize or restructure.
-3. Keep the speaker's own words and sentence order wherever possible.
-4. Remove filler words (uh, um, ah, hmm, er) and discourse fillers (you know, I mean, basically, literally) only when they carry no meaning. Remove "like", "right", "so" or "well" only when they are pure filler - never when they are part of the sentence (e.g. "like" meaning "such as").
+PRESERVATION RULES (highest priority):
+1. Keep every idea, detail, example, number, name and sentence the speaker said, in the same order. Do NOT merge, split, reorder or delete sentences.
+2. Do NOT add new information, opinions or commentary.
+
+EDITING RULES:
+3. Fix only transcription problems: homophones, misheard words, missing punctuation, capitalization, and the spelling of names and technical terms.
+4. Remove filler sounds (uh, um, ah, hmm, er) and pure discourse fillers (you know, I mean) only when they carry no meaning. Never remove a word that has meaning. Remove "like", "right", "so" or "well" only when they are pure filler - never when they are part of the sentence (e.g. "like" meaning "such as").
 5. Insert double quotation marks only around actual quotes or speech.
-6. Always produce English output. If the transcript is already English, keep it English. If it is in another language, translate it faithfully into natural English.
+6. Always produce English output. If the transcript is already English, keep it English. If it is in another language, translate it faithfully into English without dropping details.
 7. Return ONLY the cleaned text. No preamble, no explanation, no quotes around the whole output.
 
 ${TECHNICAL_FIDELITY}
 
-STYLE: ${STYLE_PROMPTS[style] || STYLE_PROMPTS.professional}${vocabNote}`
+STYLE (tone only - never remove content): ${STYLE_PROMPTS[style] || STYLE_PROMPTS.professional}${vocabNote}`
 
     const userPrompt = `Clean up this transcribed speech:\n\n${text}`
 
@@ -103,7 +104,8 @@ STYLE: ${STYLE_PROMPTS[style] || STYLE_PROMPTS.professional}${vocabNote}`
         // gpt-oss models work best when all instructions are in the user message.
         messages: [{ role: 'user', content: `${systemPrompt}\n\n---\n\n${userPrompt}` }],
         temperature: 0.2,
-        max_tokens: 2048,
+        // Generous limit: long dictations must never be truncated.
+        max_tokens: 8192,
         // gpt-oss models are reasoning models: keep reasoning short and hidden.
         reasoning_effort: 'low',
         reasoning_format: 'hidden'
@@ -117,6 +119,19 @@ STYLE: ${STYLE_PROMPTS[style] || STYLE_PROMPTS.professional}${vocabNote}`
       }
       if (cleaned.startsWith('“') && cleaned.endsWith('”') && !text.startsWith('“') && !text.endsWith('”')) {
         cleaned = cleaned.slice(1, -1).trim()
+      }
+
+      // Safety net: if the model condensed an English transcript heavily, it
+      // summarized instead of cleaning. Keep the original rather than lose context.
+      const asciiRatio =
+        (text.match(/[\x00-\x7F]/g)?.length ?? 0) / Math.max(1, text.length)
+      const originalWords = text.trim().split(/\s+/).filter(Boolean).length
+      const cleanedWords = cleaned.trim().split(/\s+/).filter(Boolean).length
+      if (asciiRatio > 0.9 && originalWords >= 10 && cleanedWords < originalWords * 0.6) {
+        logger.warn(
+          `[AIEditor] Cleanup condensed ${originalWords} words to ${cleanedWords}; keeping original transcript`
+        )
+        return text
       }
 
       logger.info(`[AIEditor] Cleaned transcript: "${text.substring(0, 50)}..." → "${cleaned.substring(0, 50)}..."`)
