@@ -30,7 +30,8 @@ const SPEECH_RMS_THRESHOLD = 0.025
 // At least this much speech-level audio is required to consider it speech.
 export const MIN_SPEECH_MS = 180
 // Speech is sustained; keyboard clicks and pops are not. Require one continuous run.
-export const MIN_SPEECH_RUN_MS = 250
+// Kept low so quiet speech is not discarded (clicks are typically 20-60ms).
+export const MIN_SPEECH_RUN_MS = 120
 // Lower threshold used only for trimming silence around real speech.
 const TRIM_RMS_THRESHOLD = 0.008
 const PADDING_MS = 250
