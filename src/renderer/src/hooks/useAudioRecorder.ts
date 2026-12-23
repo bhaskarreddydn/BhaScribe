@@ -20,6 +20,9 @@ export function useAudioRecorder() {
             : undefined,
           noiseSuppression: settings.noiseSuppressionEnabled,
           echoCancellation: settings.echoCancellationEnabled,
+          // Windows/Chrome auto-gain was pushing levels into clipping (peak > 1.0),
+          // which badly hurts transcription accuracy.
+          autoGainControl: false,
           sampleRate: 16000,
           channelCount: 1
         }

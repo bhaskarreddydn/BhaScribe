@@ -90,8 +90,14 @@ export function SettingsPage() {
 
   // The language selector applies to both modes: Whisper transcribes all
   // supported languages, and AI cleanup turns the transcript into English.
-  // Hidden for now: the app is English-output-only until multi-language is enabled.
-  const SHOW_LANGUAGE_SELECTOR = false
+  const SHOW_LANGUAGE_SELECTOR = true
+
+  // Auto-detect is disabled for now, so keep the stored language explicit.
+  useEffect(() => {
+    if (settings.language === 'auto') {
+      updateSettings({ language: 'en' })
+    }
+  }, [settings.language])
 
   const selectStyle: React.CSSProperties = {    background: 'rgba(255,255,255,0.05)',
     border: '1px solid rgba(255,255,255,0.1)',
@@ -171,7 +177,8 @@ export function SettingsPage() {
                 ))}
               </select>
               <p style={{ fontSize: 11, color: '#555568', marginTop: 6 }}>
-                Auto-detect is coming soon. English is fully supported; pick a language to force it.
+                Select the language you speak. Auto-detect is coming soon; if it is left on English
+                while you speak another language, transcription will be inaccurate.
                 The text is always delivered in English.
               </p>
             </div>

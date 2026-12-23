@@ -127,10 +127,8 @@ export function registerAudioIPC(): void {
     try {
       const settings = getSettingsStore()
       const writingStyle = settings.get('writingStyle')
-      // The language selector is hidden for now: auto-detect whatever is spoken
-      // so English, Kannada, Telugu, Hindi, etc. transcribe correctly.
-      // AI cleanup always delivers English output.
-      const language = 'auto'
+      // Explicit language selection improves accuracy; auto-detect is off for now.
+      const language = settings.get('language')
       const aiCleanupEnabled = settings.get('aiCleanupEnabled')
       const vocabulary = getDb().getVocabulary()
 
