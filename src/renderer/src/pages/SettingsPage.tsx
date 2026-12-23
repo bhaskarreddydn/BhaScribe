@@ -177,9 +177,8 @@ export function SettingsPage() {
                 ))}
               </select>
               <p style={{ fontSize: 11, color: '#555568', marginTop: 6 }}>
-                Select the language you speak. Auto-detect is coming soon; if it is left on English
-                while you speak another language, transcription will be inaccurate.
-                The text is always delivered in English.
+                English (default) lets Whisper detect the spoken language automatically. Pick another
+                language to force it. The text is always delivered in English.
               </p>
             </div>
           )}

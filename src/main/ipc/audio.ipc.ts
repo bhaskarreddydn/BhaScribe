@@ -127,8 +127,12 @@ export function registerAudioIPC(): void {
     try {
       const settings = getSettingsStore()
       const writingStyle = settings.get('writingStyle')
-      // Explicit language selection improves accuracy; auto-detect is off for now.
-      const language = settings.get('language')
+      const selectedLanguage = settings.get('language')
+      // English is the default and means "let Whisper detect the spoken
+      // language" - forcing English garbles Kannada/Telugu/Hindi speech.
+      // Picking any other language forces that language.
+      const language =
+        selectedLanguage === 'auto' || selectedLanguage === 'en' ? undefined : selectedLanguage
       const aiCleanupEnabled = settings.get('aiCleanupEnabled')
       const vocabulary = getDb().getVocabulary()
 
@@ -169,6 +173,24 @@ export function registerAudioIPC(): void {
 
       // Nothing meaningful was said (silence, noise or a hallucination) - do nothing.
       if (result.skipped || !result.originalTranscript.trim()) {
+        // If there was substantial audio energy but no text, keep the audio so
+        // the user can review what the app actually heard instead of losing it.
+        const speechMs = payload.audioStats?.speechMs ?? 0
+        if (speechMs >= 800) {
+          try {
+            const retained = getAudioService().retainFailedAudio(audioPath)
+            getDb().insertHistory({
+              durationMs: Date.now() - startTime,
+              originalTranscript: '',
+              status: 'error',
+              errorMessage: 'No speech recognized. Audio kept for review.',
+              audioPath: retained ?? undefined
+            })
+            logger.info('[IPC:audio] Kept unrecognized audio for review')
+          } catch (err: any) {
+            logger.warn(`[IPC:audio] Failed to keep unrecognized audio: ${err.message}`)
+          }
+        }
         logger.info('[IPC:audio] Empty transcription. Nothing to insert.')
         return {
           success: true,
