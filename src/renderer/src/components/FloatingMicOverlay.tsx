@@ -22,6 +22,7 @@ export function FloatingMicOverlay() {
   const level = useMicrophoneLevel(isListening, settings.microphoneDeviceId)
   const [visible, setVisible] = useState(true)
   const [isHovered, setIsHovered] = useState(false)
+  const [noSignal, setNoSignal] = useState(false)
   const hasAudioInputRef = React.useRef(false)
   const speechFramesRef = React.useRef(0)
   const leaveTimeoutRef = React.useRef<NodeJS.Timeout | null>(null)
@@ -31,6 +32,26 @@ export function FloatingMicOverlay() {
   const isProcessing = recordingState === 'processing'
   const isInserting = recordingState === 'inserting'
   const isError = recordingState === 'error'
+
+  // While listening, warn if the mic delivers no signal at all.
+  useEffect(() => {
+    if (recordingState !== 'listening') {
+      setNoSignal(false)
+      return
+    }
+    if (level > 3) {
+      setNoSignal(false)
+      return
+    }
+    const timer = setTimeout(() => setNoSignal(true), 2000)
+    return () => clearTimeout(timer)
+  }, [level, recordingState])
+
+  // Amber instead of red when recording but hearing nothing.
+  const visual =
+    isListening && noSignal
+      ? { color: '#f5a623', bg: 'rgba(245, 166, 35, 0.12)' }
+      : config
 
   const size = isIdle ? 8 : 44
 
@@ -484,9 +505,9 @@ export function FloatingMicOverlay() {
                 width: '100%',
                 height: '100%',
                 borderRadius: '50%',
-                background: config.bg,
-                border: `2px solid ${config.color}`,
-                boxShadow: `0 4px 12px rgba(0,0,0,0.3), 0 0 8px ${config.color}25`,
+                background: visual.bg,
+                border: `2px solid ${visual.color}`,
+                boxShadow: `0 4px 12px rgba(0,0,0,0.3), 0 0 8px ${visual.color}25`,
                 pointerEvents: 'none',
                 zIndex: 0
               }}
@@ -514,7 +535,7 @@ export function FloatingMicOverlay() {
                   width: '100%',
                   height: '100%',
                   borderRadius: '50%',
-                  border: `2px solid ${config.color}`,
+                  border: `2px solid ${visual.color}`,
                   animation: 'ripple-pulse 1.8s cubic-bezier(0.215, 0.610, 0.355, 1) infinite',
                   pointerEvents: 'none',
                   opacity: 0,
@@ -527,7 +548,7 @@ export function FloatingMicOverlay() {
                   width: '100%',
                   height: '100%',
                   borderRadius: '50%',
-                  border: `2px solid ${config.color}`,
+                  border: `2px solid ${visual.color}`,
                   animation: 'ripple-pulse 1.8s cubic-bezier(0.215, 0.610, 0.355, 1) infinite',
                   animationDelay: '0.6s',
                   pointerEvents: 'none',
@@ -548,13 +569,31 @@ export function FloatingMicOverlay() {
             transform: 'translateZ(0)',
             backfaceVisibility: 'hidden'
           }}>
-            {isListening && <MicIcon color={config.color} isActive={true} />}
-            {isProcessing && <ProcessingSpinner color={config.color} />}
-            {isInserting && <CheckIcon color={config.color} />}
+            {isListening && <MicIcon color={visual.color} isActive={true} />}
+            {isProcessing && <ProcessingSpinner color={visual.color} />}
+            {isInserting && <CheckIcon color={visual.color} />}
             {isError && <ErrorIcon />}
           </div>
         </div>
       </div>
+
+      {isListening && noSignal && (
+        <div
+          className="animate-fade-in"
+          style={{
+            fontSize: 11,
+            fontWeight: 600,
+            color: '#f5a623',
+            background: 'rgba(15, 15, 20, 0.88)',
+            padding: '3px 10px',
+            borderRadius: 10,
+            border: '1px solid rgba(245, 166, 35, 0.25)',
+            pointerEvents: 'none'
+          }}
+        >
+          No audio detected
+        </div>
+      )}
     </div>
   )
 }
