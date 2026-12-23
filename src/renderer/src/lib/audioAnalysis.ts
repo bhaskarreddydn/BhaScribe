@@ -47,8 +47,7 @@ function createContext(): AudioContext {
   }
 }
 
-function encodeWav(samples: Float32Array, sampleRate: number): ArrayBuffer {
-  const bytesPerSample = 2
+function encodeWav(samples: Float32Array, sampleRate: number): ArrayBuffer {  const bytesPerSample = 2
   const dataSize = samples.length * bytesPerSample
   const buffer = new ArrayBuffer(44 + dataSize)
   const view = new DataView(buffer)
@@ -79,6 +78,38 @@ function encodeWav(samples: Float32Array, sampleRate: number): ArrayBuffer {
   }
 
   return buffer
+}
+
+/**
+ * Condition speech before sending it to Whisper:
+ * - first-order high-pass at 80 Hz removes rumble/wind/handling noise
+ * - peak normalization lifts quiet recordings to a consistent level
+ */
+function conditionAudio(samples: Float32Array, sampleRate: number): Float32Array {
+  const output = new Float32Array(samples.length)
+  const rc = 1 / (2 * Math.PI * 80)
+  const dt = 1 / sampleRate
+  const alpha = rc / (rc + dt)
+
+  let previousInput = 0
+  let previousOutput = 0
+  let peak = 0
+
+  for (let i = 0; i < samples.length; i++) {
+    const input = samples[i]
+    previousOutput = alpha * (previousOutput + input - previousInput)
+    previousInput = input
+    output[i] = previousOutput
+    const abs = Math.abs(previousOutput)
+    if (abs > peak) peak = abs
+  }
+
+  if (peak > 0) {
+    const gain = Math.min(4, 0.9 / peak)
+    for (let i = 0; i < output.length; i++) output[i] *= gain
+  }
+
+  return output
 }
 
 export async function extractSpeech(arrayBuffer: ArrayBuffer): Promise<SpeechExtraction | null> {
@@ -155,7 +186,7 @@ export async function extractSpeech(arrayBuffer: ArrayBuffer): Promise<SpeechExt
 
     const startSample = startFrame * frameSize
     const endSample = Math.min(data.length, (endFrame + 1) * frameSize)
-    const wav = encodeWav(data.subarray(startSample, endSample), sampleRate)
+    const wav = encodeWav(conditionAudio(data.subarray(startSample, endSample), sampleRate), sampleRate)
 
     return { wav, analysis }
   } finally {
