@@ -71,7 +71,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   silenceDetectionEnabled: true,
   silenceThresholdDb: -40,
   transcriptionMode: 'fast',
-  language: 'en',
+  language: 'auto',
   aiCleanupEnabled: true,
   aiCleanupMode: 'fast',
   writingStyle: 'professional',

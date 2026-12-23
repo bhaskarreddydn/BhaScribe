@@ -90,15 +90,8 @@ export function SettingsPage() {
 
   // The language selector applies to both modes: Whisper transcribes all
   // supported languages, and AI cleanup turns the transcript into English.
-  // Hidden for now: the app is English-only until multi-language is enabled.
+  // Hidden for now: the app is English-output-only until multi-language is enabled.
   const SHOW_LANGUAGE_SELECTOR = false
-
-  // Keep the stored language English while the selector is hidden.
-  useEffect(() => {
-    if (settings.language !== 'en') {
-      updateSettings({ language: 'en' })
-    }
-  }, [settings.language])
 
   const selectStyle: React.CSSProperties = {    background: 'rgba(255,255,255,0.05)',
     border: '1px solid rgba(255,255,255,0.1)',

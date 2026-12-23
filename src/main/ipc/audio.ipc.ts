@@ -127,9 +127,10 @@ export function registerAudioIPC(): void {
     try {
       const settings = getSettingsStore()
       const writingStyle = settings.get('writingStyle')
-      // Multi-language is disabled for now: always use English.
-      // Re-enable by restoring the language setting (see SettingsPage).
-      const language = 'en'
+      // The language selector is hidden for now: auto-detect whatever is spoken
+      // so English, Kannada, Telugu, Hindi, etc. transcribe correctly.
+      // AI cleanup always delivers English output.
+      const language = 'auto'
       const aiCleanupEnabled = settings.get('aiCleanupEnabled')
       const vocabulary = getDb().getVocabulary()
 
