@@ -1,6 +1,7 @@
 import { app, BrowserWindow, shell, ipcMain } from 'electron'
 import { join } from 'path'
 import fs from 'fs'
+import { execFileSync } from 'child_process'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import dotenv from 'dotenv'
 import { createTray, destroyTray } from './tray'
@@ -68,6 +69,39 @@ function migrateUserData(): void {
 
 function shouldStartHidden(): boolean {
   return process.argv.includes('--hidden') || app.getLoginItemSettings().wasOpenedAsHidden
+}
+
+const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
+
+function deleteRunEntry(name: string): void {
+  execFileSync('reg', ['delete', RUN_KEY, '/v', name, '/f'], { windowsHide: true, stdio: 'ignore' })
+  logger.info(`[App] Removed stale startup entry: ${name}`)
+}
+
+/**
+ * Remove startup entries left behind by development runs or the old app id:
+ * - Electron dev binary (node_modules\electron\dist\electron.exe) launches
+ *   the generic Electron window at login.
+ * - com.voxscribe.windows was BhaScribe's earlier app id.
+ */
+function cleanupStaleStartupEntries(): void {
+  try {
+    const output = execFileSync('reg', ['query', RUN_KEY], { encoding: 'utf8', windowsHide: true })
+    for (const line of output.split(/\r?\n/)) {
+      const match = line.match(/^\s{4}(.+?)\s{2,}(REG_\w+)\s{2,}(.*)$/)
+      if (!match) continue
+      const name = match[1]
+      const value = (match[3] || '').toLowerCase()
+      const isDevElectron = value.includes('node_modules\\electron\\dist\\electron.exe')
+      const isOldAppId =
+        name.toLowerCase() === 'com.voxscribe.windows' && value.includes('bhascribe.exe')
+      if (isDevElectron || isOldAppId) {
+        deleteRunEntry(name)
+      }
+    }
+  } catch {
+    // reg query exits non-zero when there are no entries; nothing to clean.
+  }
 }
 
 function createDashboardWindow(): BrowserWindow {
@@ -226,7 +260,9 @@ if (!gotTheLock) {
   logger.info('[App] Another instance is already running. Quitting.')
   app.quit()
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, commandLine) => {
+    // A duplicate login launch must not pop the dashboard window.
+    if (commandLine.includes('--hidden')) return
     if (dashboardWindow && !dashboardWindow.isDestroyed()) {
       if (dashboardWindow.isMinimized()) {
         dashboardWindow.restore()
@@ -244,18 +280,25 @@ if (!gotTheLock) {
     // untouched; only BhaScribe versions upgrade each other.
     electronApp.setAppUserModelId('com.bhascribe.windows')
 
-    // Sync login item settings with launchOnStartup setting
-    try {
-      const store = getSettingsStore()
-      const launchOnStartup = store.get('launchOnStartup')
-      app.setLoginItemSettings({
-        openAtLogin: !!launchOnStartup,
-        path: app.getPath('exe'),
-        args: launchOnStartup ? ['--hidden'] : []
-      })
-      logger.info(`[App] Synced login item settings: ${launchOnStartup}`)
-    } catch (err: any) {
-      logger.error(`[App] Failed to sync login item settings: ${err.message}`)
+    // Sync login item settings with launchOnStartup setting.
+    // Never touch startup entries in development: app.getPath('exe') there is
+    // the bare Electron binary, which would open the default Electron window.
+    cleanupStaleStartupEntries()
+    if (!app.isPackaged) {
+      logger.info('[App] Skipping login item sync in development')
+    } else {
+      try {
+        const store = getSettingsStore()
+        const launchOnStartup = store.get('launchOnStartup')
+        app.setLoginItemSettings({
+          openAtLogin: !!launchOnStartup,
+          path: app.getPath('exe'),
+          args: launchOnStartup ? ['--hidden'] : []
+        })
+        logger.info(`[App] Synced login item settings: ${launchOnStartup}`)
+      } catch (err: any) {
+        logger.error(`[App] Failed to sync login item settings: ${err.message}`)
+      }
     }
 
     // Open DevTools with F12, ignore default shortcuts in dev

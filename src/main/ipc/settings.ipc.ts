@@ -25,14 +25,19 @@ export function registerSettingsIPC(): void {
     }
     if ('launchOnStartup' in updates) {
       const { app } = require('electron')
-      try {
-        app.setLoginItemSettings({
-          openAtLogin: !!updates.launchOnStartup,
-          path: app.getPath('exe')
-        })
-        logger.info(`[IPC:settings] Set login item settings: ${updates.launchOnStartup}`)
-      } catch (err: any) {
-        logger.error(`[IPC:settings] Failed to set login item settings: ${err.message}`)
+      if (!app.isPackaged) {
+        logger.info('[IPC:settings] Skipping login item update in development')
+      } else {
+        try {
+          app.setLoginItemSettings({
+            openAtLogin: !!updates.launchOnStartup,
+            path: app.getPath('exe'),
+            args: updates.launchOnStartup ? ['--hidden'] : []
+          })
+          logger.info(`[IPC:settings] Set login item settings: ${updates.launchOnStartup}`)
+        } catch (err: any) {
+          logger.error(`[IPC:settings] Failed to set login item settings: ${err.message}`)
+        }
       }
     }
     logger.info(`[IPC:settings] Updated: ${Object.keys(updates).join(', ')}`)

@@ -19,7 +19,7 @@ export function FloatingMicOverlay() {
   const { startRecording, stopRecording, cancelRecording } = useAudioRecorder()
   const { settings, loadSettings } = useSettingsStore()
   const isListening = recordingState === 'listening'
-  const level = useMicrophoneLevel(isListening, settings.microphoneDeviceId)
+  const { level, micStatus } = useMicrophoneLevel(isListening, settings.microphoneDeviceId)
   const [visible, setVisible] = useState(true)
   const [isHovered, setIsHovered] = useState(false)
   const [noSignal, setNoSignal] = useState(false)
@@ -36,31 +36,42 @@ export function FloatingMicOverlay() {
   // While listening, warn if the mic delivers no signal at all.
   const lastLoudAtRef = React.useRef(0)
 
+  // A missing/denied microphone is an error, not "no audio".
+  const micError =
+    isListening && micStatus !== 'ok'
+      ? micStatus === 'denied'
+        ? 'Microphone access denied. Please allow microphone access.'
+        : micStatus === 'missing'
+          ? 'No microphone detected. Please connect a microphone.'
+          : 'Microphone unavailable. Check your microphone.'
+      : null
+
   useEffect(() => {
-    if (recordingState !== 'listening') {
+    if (recordingState !== 'listening' || micStatus !== 'ok') {
       setNoSignal(false)
       return
     }
     if (level > 2.5) {
       lastLoudAtRef.current = Date.now()
     }
-  }, [level, recordingState])
+  }, [level, recordingState, micStatus])
 
   // Check on a timer instead of resetting on every tiny level change: in a
   // quiet room the level fluctuates constantly and would postpone the warning
   // forever.
   useEffect(() => {
-    if (recordingState !== 'listening') return
+    if (recordingState !== 'listening' || micStatus !== 'ok') return
     lastLoudAtRef.current = Date.now()
     const timer = setInterval(() => {
       setNoSignal(Date.now() - lastLoudAtRef.current > 2000)
     }, 250)
     return () => clearInterval(timer)
-  }, [recordingState])
+  }, [recordingState, micStatus])
 
-  // Amber instead of red when recording but hearing nothing.
-  const visual =
-    isListening && noSignal
+  // Amber when recording but hearing nothing; red for a missing microphone.
+  const visual = micError
+    ? STATE_CONFIG.error
+    : isListening && noSignal
       ? { color: '#f5a623', bg: 'rgba(245, 166, 35, 0.12)' }
       : config
 
@@ -113,8 +124,8 @@ export function FloatingMicOverlay() {
     }
   }, [level, recordingState])
 
-  const showStatusMessage = isError
-  const statusMessage = lastError || 'Microphone error. Check settings.'
+  const showStatusMessage = isError || !!micError
+  const statusMessage = micError || lastError || 'Microphone error. Check settings.'
 
   // Hover handlers
   const handleMouseEnter = () => {
@@ -236,7 +247,13 @@ export function FloatingMicOverlay() {
               extraction.analysis.peak < 0.08 &&
               extraction.analysis.rms < 0.008
             ) {
-              setLastError('No audio was captured. Check your microphone and try again.')
+              setLastError(
+                micStatus === 'missing'
+                  ? 'No microphone detected. Please connect a microphone.'
+                  : micStatus === 'denied'
+                    ? 'Microphone access denied. Please allow microphone access.'
+                    : 'No audio was captured. Check your microphone and try again.'
+              )
               setRecordingState('error')
               setTimeout(() => setRecordingState('idle'), 8000)
               return
@@ -588,7 +605,7 @@ export function FloatingMicOverlay() {
         </div>
       </div>
 
-      {isListening && noSignal && (
+      {isListening && noSignal && micStatus === 'ok' && (
         <div
           className="animate-fade-in"
           style={{

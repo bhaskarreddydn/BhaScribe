@@ -31,6 +31,16 @@ export function useAudioRecorder() {
       const stream = await navigator.mediaDevices.getUserMedia(constraints)
       streamRef.current = stream
 
+      // If the mic is unplugged or disabled mid-recording, report it instead of
+      // silently recording silence.
+      const audioTrack = stream.getAudioTracks()[0]
+      if (audioTrack) {
+        audioTrack.onended = () => {
+          setLastError('No microphone detected. Please connect a microphone.')
+          setRecordingState('error')
+        }
+      }
+
       // Determine supported MIME type
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'
@@ -77,8 +87,11 @@ export function useAudioRecorder() {
         const mimeType = mediaRecorder.mimeType || 'audio/webm'
         const blob = new Blob(chunksRef.current, { type: mimeType })
 
-        // Stop all tracks
-        streamRef.current?.getTracks().forEach((t) => t.stop())
+        // Stop all tracks (clear onended so our own stop is not reported as a lost mic)
+        streamRef.current?.getTracks().forEach((t) => {
+          t.onended = null
+          t.stop()
+        })
         streamRef.current = null
         mediaRecorderRef.current = null
         chunksRef.current = []
@@ -101,9 +114,12 @@ export function useAudioRecorder() {
         console.warn('[useAudioRecorder] Error stopping media recorder during cancellation:', err)
       }
     }
-    // Stop all tracks
+    // Stop all tracks (clear onended first so this is not treated as a lost mic)
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop())
+      streamRef.current.getTracks().forEach((t) => {
+        t.onended = null
+        t.stop()
+      })
       streamRef.current = null
     }
     mediaRecorderRef.current = null
@@ -112,7 +128,10 @@ export function useAudioRecorder() {
   }, [])
 
   const cleanup = useCallback(() => {
-    streamRef.current?.getTracks().forEach((t) => t.stop())
+    streamRef.current?.getTracks().forEach((t) => {
+      t.onended = null
+      t.stop()
+    })
     streamRef.current = null
     mediaRecorderRef.current = null
   }, [])
