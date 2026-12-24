@@ -42,7 +42,7 @@ export function FloatingMicOverlay() {
       ? micStatus === 'denied'
         ? 'Microphone access denied. Please allow microphone access.'
         : micStatus === 'missing'
-          ? 'No microphone detected. Please connect a microphone.'
+          ? 'No microphone found. Please connect a microphone.'
           : 'Microphone unavailable. Check your microphone.'
       : null
 
@@ -249,7 +249,7 @@ export function FloatingMicOverlay() {
             ) {
               setLastError(
                 micStatus === 'missing'
-                  ? 'No microphone detected. Please connect a microphone.'
+                  ? 'No microphone found. Please connect a microphone.'
                   : micStatus === 'denied'
                     ? 'Microphone access denied. Please allow microphone access.'
                     : 'No audio was captured. Check your microphone and try again.'

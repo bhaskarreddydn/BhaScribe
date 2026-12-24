@@ -36,7 +36,11 @@ export function useAudioRecorder() {
       const audioTrack = stream.getAudioTracks()[0]
       if (audioTrack) {
         audioTrack.onended = () => {
-          setLastError('No microphone detected. Please connect a microphone.')
+          setLastError('No microphone found. Please connect a microphone.')
+          setRecordingState('error')
+        }
+        audioTrack.onmute = () => {
+          setLastError('No microphone found. Please connect a microphone.')
           setRecordingState('error')
         }
       }
@@ -90,6 +94,7 @@ export function useAudioRecorder() {
         // Stop all tracks (clear onended so our own stop is not reported as a lost mic)
         streamRef.current?.getTracks().forEach((t) => {
           t.onended = null
+          t.onmute = null
           t.stop()
         })
         streamRef.current = null
@@ -118,6 +123,7 @@ export function useAudioRecorder() {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => {
         t.onended = null
+        t.onmute = null
         t.stop()
       })
       streamRef.current = null
@@ -130,6 +136,7 @@ export function useAudioRecorder() {
   const cleanup = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => {
       t.onended = null
+      t.onmute = null
       t.stop()
     })
     streamRef.current = null

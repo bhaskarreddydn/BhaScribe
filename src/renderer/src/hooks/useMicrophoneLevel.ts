@@ -21,6 +21,7 @@ export function useMicrophoneLevel(
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null)
   const contextRef = useRef<AudioContext | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const deviceChangeHandlerRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     if (!isActive) {
@@ -46,6 +47,8 @@ export function useMicrophoneLevel(
 
         // The device can disappear while listening (unplugged, disabled).
         const track = stream.getAudioTracks()[0]
+        const activeDeviceId = track?.getSettings?.().deviceId
+
         if (track) {
           track.onended = () => {
             if (!cancelled) {
@@ -53,6 +56,40 @@ export function useMicrophoneLevel(
               setMicStatus('missing')
             }
           }
+          track.onmute = () => {
+            if (!cancelled) {
+              setLevel(0)
+              setMicStatus('missing')
+            }
+          }
+          track.onunmute = () => {
+            if (!cancelled) setMicStatus('ok')
+          }
+        }
+
+        // Windows can silently fall back to another (virtual/silent) input when
+        // the microphone is unplugged, so the stream keeps "working" with no
+        // signal. Watch the device list: if the device we are actually
+        // recording from is gone, report a missing microphone.
+        if (activeDeviceId && navigator.mediaDevices?.addEventListener) {
+          const deviceChangeHandler = () => {
+            navigator.mediaDevices
+              .enumerateDevices()
+              .then((devices) => {
+                if (cancelled) return
+                const inputs = devices.filter((d) => d.kind === 'audioinput')
+                const stillPresent = inputs.some((d) => d.deviceId === activeDeviceId)
+                if (!stillPresent || inputs.length === 0) {
+                  setLevel(0)
+                  setMicStatus('missing')
+                } else if (track && track.readyState === 'live' && !track.muted) {
+                  setMicStatus('ok')
+                }
+              })
+              .catch(() => {})
+          }
+          deviceChangeHandlerRef.current = deviceChangeHandler
+          navigator.mediaDevices.addEventListener('devicechange', deviceChangeHandler)
         }
 
         const context = new AudioContext()
@@ -110,8 +147,14 @@ export function useMicrophoneLevel(
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current)
       sourceRef.current?.disconnect()
       contextRef.current?.close()
+      if (deviceChangeHandlerRef.current && navigator.mediaDevices?.removeEventListener) {
+        navigator.mediaDevices.removeEventListener('devicechange', deviceChangeHandlerRef.current)
+        deviceChangeHandlerRef.current = null
+      }
       streamRef.current?.getTracks().forEach((t) => {
         t.onended = null
+        t.onmute = null
+        t.onunmute = null
         t.stop()
       })
       setLevel(0)
